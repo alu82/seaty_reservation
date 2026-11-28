@@ -9,28 +9,26 @@ defmodule SeatyReservationWeb.ReservationController do
   alias SeatyReservation.ReservationEmail
   alias SeatyReservation.Mailer
 
-  def index(conn, %{"event_id" => event_id}) do
-    event = Events.get_event!(event_id)
+  def index(conn, params) do
+    event = if event_id = params["event_id"], do: Events.get_event!(event_id)
+    event_id = event && event.id
+    search = if is_binary(params["q"]), do: String.trim(params["q"]), else: ""
+    todo_only = params["todo"] == "1"
 
     events =
       [event | Events.get_all_future()]
+      |> Enum.reject(&is_nil/1)
       |> Enum.uniq_by(& &1.id)
       |> Enum.sort_by(& &1.datetime, NaiveDateTime)
 
     render(conn, :index,
-      reservations: Reservations.get_reservations_by_event(event.id),
+      reservations: Reservations.list_reservations_for_overview(event_id, search, todo_only),
+      todo_only: todo_only,
+      todo_count: Reservations.count_open_follow_ups(event_id),
       events: events,
       event: event,
-      groups: Reservations.list_group_summaries(event.id)
-    )
-  end
-
-  def index(conn, _params) do
-    render(conn, :index,
-      reservations: Reservations.list_reservations(),
-      events: Events.get_all_future(),
-      event: nil,
-      groups: Reservations.list_group_summaries()
+      search: search,
+      groups: Reservations.list_group_summaries(event_id)
     )
   end
 
@@ -113,14 +111,14 @@ defmodule SeatyReservationWeb.ReservationController do
     end
   end
 
-  def edit(conn, %{"id" => id}) do
-    events = get_events_for_dropdown()
+  def edit(conn, %{"id" => id} = params) do
     reservation = Reservations.get_reservation!(id)
-    changeset = Reservations.change_reservation(reservation)
-    render(conn, :edit, reservation: reservation, changeset: changeset, events: events)
+    render_edit(conn, reservation, Reservations.change_reservation(reservation), list_params(params))
   end
 
-  def update(conn, %{"id" => id, "reservation" => reservation_params}) do
+  def update(conn, %{"id" => id, "reservation" => reservation_params} = params) do
+    return_params = list_params(params)
+    complete_follow_up = params["complete_follow_up"] == "1"
     reservation = Reservations.get_reservation!(id)
     event_id = reservation_params["event_id"]
     event = Events.get_event!(event_id)
@@ -137,7 +135,7 @@ defmodule SeatyReservationWeb.ReservationController do
     next_total_seats = number_of_reservations - reservation.seats + new_reservations_seats
 
     if event.total_seats >= next_total_seats do
-      case Reservations.update_reservation(reservation, reservation_params) do
+      case Reservations.update_reservation(reservation, reservation_params, complete_follow_up: complete_follow_up) do
         {:ok, reservation} ->
           if reservation_params["resend_mail"] == "true" do
             event = Events.get_event!(reservation_params["event_id"])
@@ -146,14 +144,10 @@ defmodule SeatyReservationWeb.ReservationController do
 
           conn
           |> put_flash(:info, "Reservation #{reservation.code} updated successfully.")
-          |> redirect(to: ~p"/reservations/?event_id=#{event.id}")
+          |> redirect(to: list_path(return_params, event.id))
 
         {:error, %Ecto.Changeset{} = changeset} ->
-          render(conn, :edit,
-            reservation: reservation,
-            changeset: changeset,
-            events: get_events_for_dropdown()
-          )
+          render_edit(conn, reservation, changeset, return_params)
       end
     else
       conn
@@ -161,11 +155,25 @@ defmodule SeatyReservationWeb.ReservationController do
         :error,
         "There are not enough seats available. Please choose another performance."
       )
-      |> redirect(to: ~p"/reservations/#{id}/edit")
+      |> redirect(to: ~p"/reservations/#{id}/edit?#{return_params}")
     end
   end
 
-  def cancel(conn, %{"id" => id}) do
+  def follow_up(conn, %{"id" => id} = params) do
+    reservation = Reservations.get_reservation!(id)
+
+    conn =
+      case params["status"] do
+        "open" -> follow_up_flash(conn, Reservations.set_follow_up_status(reservation, :open))
+        "done" -> follow_up_flash(conn, Reservations.set_follow_up_status(reservation, :done))
+        _ -> follow_up_flash(conn, {:error, :unavailable})
+      end
+
+    redirect(conn, to: list_path(list_params(params), reservation.event_id))
+  end
+
+  def cancel(conn, %{"id" => id} = params) do
+    return_params = list_params(params)
     reservation = Reservations.get_reservation!(id)
 
     case Reservations.update_reservation(reservation, %{
@@ -183,10 +191,10 @@ defmodule SeatyReservationWeb.ReservationController do
           :info,
           "Reservation #{reservation.code} cancelled successfully and cancellation email sent."
         )
-        |> redirect(to: ~p"/reservations/#{id}/edit")
+        |> redirect(to: ~p"/reservations/#{id}/edit?#{return_params}")
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        render(conn, :edit, reservation: reservation, changeset: changeset, events: get_events_for_dropdown())
+        render_edit(conn, reservation, changeset, return_params)
     end
   end
 
@@ -197,6 +205,36 @@ defmodule SeatyReservationWeb.ReservationController do
     conn
     |> put_flash(:info, "Reservation #{reservation.code} deleted successfully.")
     |> redirect(to: ~p"/reservations")
+  end
+
+  defp follow_up_flash(conn, :ok), do: conn
+
+  defp follow_up_flash(conn, {:error, :unavailable}) do
+    put_flash(conn, :error, "This reservation’s to-do status could not be changed.")
+  end
+
+  defp list_params(%{"from_list" => "1"} = params) do
+    params
+    |> Map.take(["event_id", "q", "todo", "from_list"])
+    |> Map.filter(fn {_key, value} -> is_binary(value) end)
+  end
+
+  defp list_params(_params), do: %{}
+
+  defp list_path(%{"from_list" => "1"} = params, _event_id) do
+    ~p"/reservations?#{Map.delete(params, "from_list")}"
+  end
+
+  defp list_path(_params, event_id), do: ~p"/reservations/?event_id=#{event_id}"
+
+  defp render_edit(conn, reservation, changeset, params) do
+    render(conn, :edit,
+      reservation: reservation,
+      changeset: changeset,
+      events: get_events_for_dropdown(),
+      list_params: params,
+      return_path: if(params == %{}, do: ~p"/reservations", else: list_path(params, reservation.event_id))
+    )
   end
 
   defp deliver(email) do

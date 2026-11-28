@@ -10,6 +10,7 @@ defmodule SeatyReservation.Reservations.Reservation do
     belongs_to :reservation_group, SeatyReservation.Reservations.ReservationGroup
     field :comment, :string
     field :internal_comment, :string, default: ""
+    field :follow_up_status, Ecto.Enum, values: [:untracked, :open, :done], default: :untracked
     field :prio, :integer
     field :contact, :string
     field :preferred_row, :string

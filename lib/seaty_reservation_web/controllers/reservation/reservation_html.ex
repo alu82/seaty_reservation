@@ -3,9 +3,28 @@ defmodule SeatyReservationWeb.ReservationHTML do
   import SeatyReservationWeb.Commons
 
   alias SeatyReservation.Authorization
-  alias SeatyReservation.Reservations.ReservationGroup
+  alias SeatyReservation.Reservations.{Reservation, ReservationGroup}
 
   defp can_create_group?(user), do: Authorization.can(user.role) |> Authorization.create?(ReservationGroup)
+
+  defp can_edit_reservation?(user), do: Authorization.can(user.role) |> Authorization.update?(Reservation)
+
+  defp reservation_filter_path(event, search, todo_only) do
+    ~p"/reservations?#{reservation_filter_params(event, search, todo_only)}"
+  end
+
+  defp reservation_filter_params(event, search, todo_only) do
+    params = if event, do: %{event_id: event.id}, else: %{}
+    params = if search == "", do: params, else: Map.put(params, :q, search)
+    if todo_only, do: Map.put(params, :todo, "1"), else: params
+  end
+
+  defp follow_up_action(:untracked), do: {"Flag", "open"}
+  defp follow_up_action(:open), do: {"Mark done", "done"}
+  defp follow_up_action(:done), do: {"Reopen", "open"}
+
+  defp field_text(value) when value in [nil, ""], do: "—"
+  defp field_text(value), do: value
 
   defp event_filter_class(active) do
     [
@@ -15,6 +34,18 @@ defmodule SeatyReservationWeb.ReservationHTML do
         else: "border-zinc-200 text-zinc-700 hover:bg-zinc-100"
       )
     ]
+  end
+
+  attr :label, :string, required: true
+  slot :inner_block, required: true
+
+  defp reservation_field(assigns) do
+    ~H"""
+    <div class="min-w-0">
+      <dt class="text-xs text-zinc-500"><%= @label %></dt>
+      <dd class="[overflow-wrap:anywhere]"><%= render_slot(@inner_block) %></dd>
+    </div>
+    """
   end
 
   embed_templates "reservation_html/*"

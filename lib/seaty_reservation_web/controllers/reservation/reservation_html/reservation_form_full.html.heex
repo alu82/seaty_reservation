@@ -21,6 +21,14 @@
   <.input field={f[:resend_mail]} type="checkbox" label="Resend confirmation Mail" />
 
   <:actions>
-    <.button>Save Reservation</.button>
+    <div class="flex flex-wrap gap-2">
+      <.button type="submit">Save Reservation</.button>
+      <.button
+        :if={@changeset.data.seats > 0 && @changeset.data.follow_up_status == :open}
+        type="submit"
+        name="complete_follow_up"
+        value="1"
+      >Save and mark done</.button>
+    </div>
   </:actions>
 </.simple_form>

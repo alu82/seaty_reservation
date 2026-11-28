@@ -46,6 +46,74 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
 
       assert html_response(conn, 200) =~ "Listing Reservations"
     end
+
+    test "searches names, codes, contacts, and both comments within the active event", %{conn: conn} do
+      first = event_fixture(%{code: "MAT"})
+      second = event_fixture(%{code: "EVE"})
+
+      booking =
+        reservation_fixture(%{
+          "event_id" => first.id,
+          "name" => "Anna Müller",
+          "contact" => "anna@example.org",
+          "comment" => "Please seat us near Berger.",
+          "preferred_row" => "5"
+        })
+
+      {:ok, _} =
+        SeatyReservation.Reservations.update_reservation(booking, %{internal_comment: "Confirmed by phone.\nUse the side entrance."})
+
+      reservation_fixture(%{"event_id" => second.id, "name" => "Ben", "comment" => "With Berger"})
+      editor = editor_conn(conn)
+
+      for query <- ["  MÜLLER ", booking.code, "anna@example.org", "near berger", "BY PHONE"] do
+        doc =
+          get(editor, ~p"/reservations?#{%{q: query}}")
+          |> html_response(200)
+          |> Floki.parse_document!()
+
+        assert [row] = Floki.find(doc, "#reservations > li")
+        assert Floki.text(row) =~ "Anna Müller"
+        assert Floki.text(row) =~ "MAT · 10.09.2023 21:17"
+        assert Floki.text(row) =~ "Please seat us near Berger."
+        assert Enum.map(Floki.find(row, "dl:first-child dt"), &Floki.text/1) ==
+                 ["Prio", "Reservation Number", "Created on", "Event"]
+
+        assert Enum.map(Floki.find(row, "dl:nth-child(2) dt"), &Floki.text/1) ==
+                 ["Seats", "Name", "E-Mail", "Group", "Preferred row"]
+
+        assert Enum.map(Floki.find(row, "dl:nth-child(3) dt"), &Floki.text/1) == ["Comment", "Internal Comment"]
+        assert Floki.text(row) =~ "Confirmed by phone.\nUse the side entrance."
+        assert Floki.text(row) =~ "Preferred row"
+        assert Floki.text(row) =~ "anna@example.org"
+
+        assert Floki.attribute(row, "a", "href") ==
+                 [~p"/reservations/#{booking}?token=#{booking.token}", ~p"/reservations/#{booking}/edit?from_list=1&q=#{String.trim(query)}"]
+      end
+
+      all = get(editor, ~p"/reservations?q=Berger") |> html_response(200) |> Floki.parse_document!()
+      assert length(Floki.find(all, "#reservations > li")) == 2
+
+      params = %{event_id: second.id, q: "Berger"}
+      filtered = get(editor, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
+      assert [row] = Floki.find(filtered, "#reservations > li")
+      assert Floki.text(row) =~ "Ben"
+      refute Floki.text(row) =~ "EVE ·"
+      assert Floki.attribute(filtered, "form[aria-label='Search reservations'] input[name=event_id]", "value") == [to_string(second.id)]
+      assert Floki.attribute(filtered, "#reservation-search", "value") == ["Berger"]
+      assert Floki.attribute(filtered, "nav a[aria-current=page]", "href") == [~p"/reservations?#{params}"]
+      assert Floki.text(Floki.find(filtered, "a[href='/reservations_csv']")) == "Download CSV"
+      assert get(editor, ~p"/reservations?q=no-match") |> html_response(200) =~ "No reservations match your search."
+    end
+
+    test "readers see reservation details without an edit action", %{conn: conn} do
+      booking = reservation_fixture()
+      list = get(reader_conn(conn), ~p"/reservations") |> html_response(200) |> Floki.parse_document!()
+
+      assert [row] = Floki.find(list, "#reservations > li")
+      assert Floki.attribute(row, "a", "href") == [~p"/reservations/#{booking}?token=#{booking.token}"]
+      assert Floki.text(row) =~ booking.contact
+    end
   end
 
   describe "new reservation" do

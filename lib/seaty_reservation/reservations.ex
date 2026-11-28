@@ -65,7 +65,15 @@ defmodule SeatyReservation.Reservations do
         |> Map.put(:token, gen_access_token())
         |> Map.put_new(:internal_comment, "")
 
-      Repo.insert(Reservation.changeset(%Reservation{}, attrs))
+      status =
+        case Ecto.Changeset.get_field(input_changeset, :comment) do
+          comment when is_binary(comment) -> if String.trim(comment) == "", do: :untracked, else: :open
+          _ -> :untracked
+        end
+
+      %Reservation{follow_up_status: status}
+      |> Reservation.changeset(attrs)
+      |> Repo.insert()
     else
       {:error, input_changeset}
     end
@@ -83,7 +91,7 @@ defmodule SeatyReservation.Reservations do
       {:error, %Ecto.Changeset{}}
 
   """
-  def update_reservation(%Reservation{} = reservation, attrs) do
+  def update_reservation(%Reservation{} = reservation, attrs, opts \\ []) do
     transaction(fn ->
       reservation = Repo.get!(Reservation, reservation.id)
       changeset = Reservation.changeset(reservation, ensure_atom_keys(attrs))
@@ -109,12 +117,39 @@ defmodule SeatyReservation.Reservations do
       case Repo.update(changeset) do
         {:ok, updated} ->
           if group_id && is_nil(updated.reservation_group_id), do: dissolve_small_group(group_id)
-          updated
+
+          if Keyword.get(opts, :complete_follow_up, false) do
+            case set_follow_up_status(updated, :done) do
+              :ok ->
+                %{updated | follow_up_status: :done}
+
+              {:error, :unavailable} ->
+                changeset
+                |> Ecto.Changeset.add_error(:seats, "Only active reservations with a follow-up can be marked done.")
+                |> Repo.rollback()
+            end
+          else
+            updated
+          end
 
         {:error, changeset} ->
           Repo.rollback(changeset)
       end
     end)
+  end
+
+  def set_follow_up_status(%Reservation{id: id}, status) when status in [:open, :done] do
+    allowed = if status == :open, do: [:untracked, :open, :done], else: [:open, :done]
+
+    query =
+      from r in Reservation,
+        where: r.id == ^id and r.seats > 0 and r.follow_up_status in ^allowed
+
+    # The allocation freshness check uses updated_at. A follow-up alone does not affect seating.
+    case Repo.update_all(query, set: [follow_up_status: status]) do
+      {1, _} -> :ok
+      {0, _} -> {:error, :unavailable}
+    end
   end
 
   @doc """
@@ -230,6 +265,59 @@ defmodule SeatyReservation.Reservations do
         order_by: [desc: r.prio]
 
     query |> with_group_number() |> Repo.all()
+  end
+
+  def list_reservations_for_overview(event_id, search, todo_only \\ false)
+
+  def list_reservations_for_overview(nil, search, todo_only) do
+    Reservation
+    |> maybe_filter_follow_ups(todo_only)
+    |> with_group_number()
+    |> Repo.all()
+    |> search_reservations(search)
+    |> Repo.preload(:event)
+  end
+
+  def list_reservations_for_overview(event_id, search, todo_only) do
+    from(r in Reservation, where: r.event_id == ^event_id, order_by: [desc: r.prio])
+    |> maybe_filter_follow_ups(todo_only)
+    |> with_group_number()
+    |> Repo.all()
+    |> search_reservations(search)
+  end
+
+  def count_open_follow_ups(event_id) do
+    query = if is_nil(event_id), do: Reservation, else: from(r in Reservation, where: r.event_id == ^event_id)
+
+    query
+    |> maybe_filter_follow_ups(true)
+    |> Repo.aggregate(:count)
+  end
+
+  defp maybe_filter_follow_ups(query, false), do: query
+
+  defp maybe_filter_follow_ups(query, true) do
+    from r in query, where: r.seats > 0 and r.follow_up_status == :open
+  end
+
+  defp search_reservations(reservations, ""), do: reservations
+
+  defp search_reservations(reservations, search) do
+    query = String.downcase(search)
+
+    Enum.filter(reservations, fn reservation ->
+      fields = [
+        reservation.name,
+        reservation.code,
+        reservation.contact,
+        reservation.comment,
+        reservation.internal_comment
+      ]
+
+      Enum.any?(fields, fn field ->
+        is_binary(field) && String.contains?(String.downcase(field), query)
+      end)
+    end)
   end
 
   def list_reservation_groups(event_id) do
@@ -467,7 +555,7 @@ defmodule SeatyReservation.Reservations do
   end
 
   defp ensure_atom_keys(attrs) do
-    fields = Reservation.__schema__(:fields) -- [:id, :reservation_group_id, :inserted_at, :updated_at]
+    fields = Reservation.__schema__(:fields) -- [:id, :reservation_group_id, :follow_up_status, :inserted_at, :updated_at]
 
     Map.new(for field <- fields, key <- [Atom.to_string(field), field], Map.has_key?(attrs, key) do
       {field, Map.fetch!(attrs, key)}

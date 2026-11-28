@@ -144,6 +144,9 @@ defmodule SeatyReservationWeb.Router do
     put "/reservations/:id", ReservationController, :update,
       private: %{authorization: {:update, Reservation}}
 
+    patch "/reservations/:id/follow_up", ReservationController, :follow_up,
+      private: %{authorization: {:update, Reservation}}
+
     patch "/reservations/:id/cancel", ReservationController, :cancel,
       private: %{authorization: {:update, Reservation}}
 

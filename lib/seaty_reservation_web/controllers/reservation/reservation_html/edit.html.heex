@@ -5,7 +5,7 @@
 
 <.reservation_form_full
   changeset={@changeset}
-  action={~p"/reservations/#{@reservation}"}
+  action={~p"/reservations/#{@reservation}?#{@list_params}"}
   events={@events}
 />
 
@@ -25,7 +25,7 @@
     Cancel this reservation. The seats and prio will be set to 0 and marked as "storniert". A confirmation mail is sent.
   </p>
   <.link
-    href={~p"/reservations/#{@reservation.id}/cancel"}
+    href={~p"/reservations/#{@reservation.id}/cancel?#{@list_params}"}
     method="patch"
     data-confirm="Cancel Reservation: Are you sure?"
   >
@@ -96,4 +96,4 @@
   </div>
 </div>
 
-<.back navigate={~p"/reservations"}>Back to reservations</.back>
+<.back navigate={@return_path}>Back to reservations</.back>
