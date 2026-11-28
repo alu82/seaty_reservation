@@ -1,0 +1,36 @@
+defmodule SeatyReservationWeb.ReservationGroupHTML do
+  use SeatyReservationWeb, :html
+
+  import SeatyReservationWeb.Commons, only: [format_datetime: 1]
+
+  attr :id, :string, required: true
+  attr :reservations, :list, required: true
+  attr :selected, :list, default: []
+  attr :editable, :boolean, default: false
+
+  defp bookings_table(assigns) do
+    ~H"""
+    <.table scroll id={@id} rows={@reservations}>
+      <:col :if={@editable} :let={reservation} label="In group">
+        <input
+          type="checkbox"
+          class="rounded"
+          name="members[]"
+          value={reservation.id}
+          checked={to_string(reservation.id) in @selected}
+          aria-label={"Include #{reservation.code} in the group"}
+        />
+      </:col>
+      <:col :let={reservation} label="Code"><span data-group-search-text><%= reservation.code %></span></:col>
+      <:col :let={reservation} label="Name"><span data-group-search-text><%= reservation.name %></span></:col>
+      <:col :let={reservation} label="Comment">
+        <div data-group-search-text class="min-w-[6rem] max-w-xs whitespace-pre-line [overflow-wrap:anywhere]"><%= reservation.comment %></div>
+      </:col>
+      <:col :let={reservation} label="Seats"><%= reservation.seats %></:col>
+      <:col :let={reservation} label="Priority"><%= reservation.prio %></:col>
+    </.table>
+    """
+  end
+
+  embed_templates "reservation_group_html/*"
+end

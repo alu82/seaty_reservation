@@ -3,11 +3,17 @@
     Oops, something went wrong! Please check the errors below.
   </.error>
   <.input field={f[:event_id]} type="select" label="Event" options={format_events(@events)} />
-  <.input field={f[:prio]} type="number" label="Prio" />
-  <.input field={f[:seats]} type="number" label="Anzahl Sitze" min="0" max="50" />
+  <.input :if={!@changeset.data.reservation_group_id} field={f[:prio]} type="number" label="Prio" />
+  <.link
+    :if={@changeset.data.reservation_group_id}
+    href={~p"/events/#{@changeset.data.event_id}/reservation_groups/#{@changeset.data.reservation_group_id}"}
+    class="underline"
+  >
+    Manage seating group
+  </.link>
+  <.input field={f[:seats]} type="number" label="Seats" min="0" max="50" />
   <.input field={f[:name]} type="text" label="Name" />
   <.input field={f[:contact]} type="email" label="E-Mail" />
-  <.input field={f[:group]} type="number" label="Group" />
   <.input field={f[:preferred_row]} type="text" label="Preferred row" />
   <.input field={f[:comment]} type="text" label="Comment" />
   <.input field={f[:internal_comment]} type="text" label="Internal Comment" />

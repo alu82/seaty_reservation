@@ -39,3 +39,18 @@ liveSocket.connect()
 // >> liveSocket.disableLatencySim()
 window.liveSocket = liveSocket
 
+
+document.addEventListener("input", (event) => {
+  if (!event.target.matches("[data-group-picker] input[type=search]")) return
+
+  const query = event.target.value.trim().replace(/\s+/g, " ").toLocaleLowerCase()
+  const form = event.target.form
+
+  for (const booking of form.querySelectorAll("tbody tr")) {
+    const fields = booking.querySelectorAll("[data-group-search-text]")
+    const matches = Array.from(fields).some((field) =>
+      field.textContent.replace(/\s+/g, " ").toLocaleLowerCase().includes(query)
+    )
+    booking.hidden = !matches
+  }
+})

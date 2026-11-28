@@ -7,40 +7,89 @@
   </:actions>
 </.header>
 
-<div class="text-sm font-semibold leading-6 text-zinc-900 hover:text-zinc-700">
-  <span :for={event <- @events}>
-    <.link href={~p"/reservations/?event_id=#{event}"}>
-      [ <%= format_datetime(event.datetime) %> ]
-    </.link>
-  </span>
-  <span>
-    <.link href={~p"/reservations/"}>
-      [ All ]
-    </.link>
-  </span>
-</div>
+<nav aria-label="Filter reservations by event" class="mt-4 flex flex-wrap gap-2">
+  <.link
+    href={~p"/reservations"}
+    aria-current={if is_nil(@event), do: "page"}
+    class={event_filter_class(is_nil(@event))}
+  >
+    All events
+  </.link>
+  <.link
+    :for={event <- @events}
+    href={~p"/reservations?event_id=#{event.id}"}
+    aria-current={if @event && @event.id == event.id, do: "page"}
+    class={event_filter_class(@event && @event.id == event.id)}
+  >
+    <%= event.code %> · <%= format_datetime(event.datetime) %>
+  </.link>
+</nav>
 
 <.table
+  scroll
   id="reservations"
   rows={@reservations}
-  row_click={&JS.navigate(~p"/reservations/#{&1}?token=#{&1.token}")}
 >
   <:col :let={reservation} label="Event"><%= reservation.event_id %></:col>
   <:col :let={reservation} label="Prio"><%= reservation.prio %></:col>
-  <:col :let={reservation} label="Sitze"><%= reservation.seats %></:col>
+  <:col :let={reservation} label="Seats"><%= reservation.seats %></:col>
   <:col :let={reservation} label="Order date">
     <%= format_datetime(reservation.inserted_at) %>
   </:col>
-  <:col :let={reservation} label="Code"><%= reservation.code %></:col>
+  <:col :let={reservation} label="Code">
+    <.link href={~p"/reservations/#{reservation}?token=#{reservation.token}"} class="underline">
+      <%= reservation.code %>
+    </.link>
+  </:col>
   <:col :let={reservation} label="Name"><%= reservation.name %></:col>
   <:col :let={reservation} label="Contact"><%= reservation.contact %></:col>
-  <:col :let={reservation} label="Group"><%= reservation.group %></:col>
+  <:col :let={reservation} label="Group">
+    <.link
+      :if={reservation.reservation_group_id}
+      href={~p"/events/#{reservation.event_id}/reservation_groups/#{reservation.reservation_group_id}"}
+      class="underline"
+    ><%= reservation.group %></.link>
+  </:col>
   <:col :let={reservation} label="Preferred row"><%= reservation.preferred_row %></:col>
-  <:col :let={reservation} label="Comment"><%= reservation.comment %></:col>
-  <:col :let={reservation} label="Internal Comment"><%= reservation.internal_comment %></:col>
+  <:col :let={reservation} label="Comment">
+    <div class="w-48 whitespace-pre-line break-words"><%= reservation.comment %></div>
+  </:col>
+  <:col :let={reservation} label="Internal Comment">
+    <div class="max-w-xs whitespace-pre-line break-words"><%= reservation.internal_comment %></div>
+  </:col>
   <:action :let={reservation}>
     <.link navigate={~p"/reservations/#{reservation}/edit"}>Edit</.link>
   </:action>
 </.table>
 
 <.link navigate={~p"/reservations_csv"}>Download</.link>
+
+
+<section id="groups" aria-labelledby="groups-heading" class="mt-20">
+  <h2 id="groups-heading" class="text-xl font-bold">Groups</h2>
+  <div :if={@event && can_create_group?(@current_user)} class="my-4">
+    <.link href={~p"/events/#{@event}/reservation_groups/new"}>
+      <.button>Create seating group</.button>
+    </.link>
+  </div>
+
+  <.table scroll :if={@groups != []} id="reservation-groups" rows={@groups}>
+    <:col :let={group} label="Group">
+      <.link href={~p"/events/#{group.event_id}/reservation_groups/#{group.id}"} class="underline">
+        Group <%= group.number %>
+      </.link>
+    </:col>
+    <:col :if={is_nil(@event)} :let={group} label="Event">
+      <.link href={~p"/reservations?event_id=#{group.event_id}"} class="underline">
+        <%= group.event_code %> · <%= format_datetime(group.event_datetime) %>
+      </.link>
+    </:col>
+    <:col :let={group} label="Reservations"><%= group.bookings %></:col>
+    <:col :let={group} label="Seats"><%= group.seats %></:col>
+    <:col :let={group} label="Priority"><%= group.priority %></:col>
+  </.table>
+
+  <p :if={@groups == []} class="mt-4 text-slate-500">
+    <%= if @event, do: "No groups yet for this event.", else: "No groups yet." %>
+  </p>
+</section>

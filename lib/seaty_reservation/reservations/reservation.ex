@@ -6,7 +6,8 @@ defmodule SeatyReservation.Reservations.Reservation do
     field :code, :string
     field :name, :string
     field :seats, :integer
-    field :group, :integer
+    field :group, :integer, virtual: true
+    belongs_to :reservation_group, SeatyReservation.Reservations.ReservationGroup
     field :comment, :string
     field :internal_comment, :string, default: ""
     field :prio, :integer
@@ -26,7 +27,6 @@ defmodule SeatyReservation.Reservations.Reservation do
       :code,
       :name,
       :contact,
-      :group,
       :preferred_row,
       :comment,
       :internal_comment,
@@ -35,5 +35,6 @@ defmodule SeatyReservation.Reservations.Reservation do
       :token
     ])
     |> validate_required([:prio, :code, :name, :contact, :event_id, :seats])
+    |> validate_number(:seats, greater_than_or_equal_to: 0)
   end
 end

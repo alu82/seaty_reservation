@@ -6,7 +6,7 @@ defmodule SeatyReservationWeb.Router do
   alias SeatyReservation.Allocations.Allocation
   alias SeatyReservation.Events.Event
   alias SeatyReservation.Productions.Production
-  alias SeatyReservation.Reservations.Reservation
+  alias SeatyReservation.Reservations.{Reservation, ReservationGroup}
   alias SeatyReservation.Users.User
 
   pipeline :browser do
@@ -149,6 +149,32 @@ defmodule SeatyReservationWeb.Router do
 
     delete "/reservations/:id", ReservationController, :delete,
       private: %{authorization: {:delete, Reservation}}
+
+    scope "/events/:event_id/reservation_groups" do
+      get "/new", ReservationGroupController, :new,
+        private: %{authorization: {:create, ReservationGroup}}
+
+      post "/review", ReservationGroupController, :review_new,
+        private: %{authorization: {:create, ReservationGroup}}
+
+      post "/", ReservationGroupController, :create,
+        private: %{authorization: {:create, ReservationGroup}}
+
+      get "/:id", ReservationGroupController, :show,
+        private: %{authorization: {:show, ReservationGroup}}
+
+      post "/:id/review", ReservationGroupController, :review_edit,
+        private: %{authorization: {:update, ReservationGroup}}
+
+      patch "/:id", ReservationGroupController, :update,
+        private: %{authorization: {:update, ReservationGroup}}
+
+      patch "/:id/priority", ReservationGroupController, :priority,
+        private: %{authorization: {:update, ReservationGroup}}
+
+      delete "/:id", ReservationGroupController, :delete,
+        private: %{authorization: {:delete, ReservationGroup}}
+    end
 
     # Allocations
     post "/events/:event_id/allocations", AllocationController, :create,

@@ -10,15 +10,28 @@ defmodule SeatyReservationWeb.ReservationController do
   alias SeatyReservation.Mailer
 
   def index(conn, %{"event_id" => event_id}) do
-    reservations = Reservations.get_reservations_by_event(event_id)
-    events = Events.get_all_future()
-    render(conn, :index, reservations: reservations, events: events)
+    event = Events.get_event!(event_id)
+
+    events =
+      [event | Events.get_all_future()]
+      |> Enum.uniq_by(& &1.id)
+      |> Enum.sort_by(& &1.datetime, NaiveDateTime)
+
+    render(conn, :index,
+      reservations: Reservations.get_reservations_by_event(event.id),
+      events: events,
+      event: event,
+      groups: Reservations.list_group_summaries(event.id)
+    )
   end
 
   def index(conn, _params) do
-    reservations = Reservations.list_reservations()
-    events = Events.get_all_future()
-    render(conn, :index, reservations: reservations, events: events)
+    render(conn, :index,
+      reservations: Reservations.list_reservations(),
+      events: Events.get_all_future(),
+      event: nil,
+      groups: Reservations.list_group_summaries()
+    )
   end
 
   def index_csv(conn, _params) do
@@ -146,7 +159,7 @@ defmodule SeatyReservationWeb.ReservationController do
       conn
       |> put_flash(
         :error,
-        gettext("Zu wenig verfügbare Plätze. Bitte wählen Sie eine andere Aufführung.")
+        "There are not enough seats available. Please choose another performance."
       )
       |> redirect(to: ~p"/reservations/#{id}/edit")
     end
@@ -173,7 +186,7 @@ defmodule SeatyReservationWeb.ReservationController do
         |> redirect(to: ~p"/reservations/#{id}/edit")
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        render(conn, :edit, reservation: reservation, changeset: changeset)
+        render(conn, :edit, reservation: reservation, changeset: changeset, events: get_events_for_dropdown())
     end
   end
 

@@ -6,7 +6,8 @@ defmodule SeatyReservation.Reservations do
   import Ecto.Query, warn: false
   alias SeatyReservation.Repo
 
-  alias SeatyReservation.Reservations.Reservation
+  alias SeatyReservation.Reservations.{Reservation, ReservationGroup}
+  alias SeatyReservation.Events.Event
   alias SeatyReservation.Events
 
   @doc """
@@ -19,7 +20,7 @@ defmodule SeatyReservation.Reservations do
 
   """
   def list_reservations do
-    Repo.all(Reservation)
+    Reservation |> with_group_number() |> Repo.all()
   end
 
   @doc """
@@ -64,17 +65,7 @@ defmodule SeatyReservation.Reservations do
         |> Map.put(:token, gen_access_token())
         |> Map.put_new(:internal_comment, "")
 
-      case Repo.insert(%Reservation{} |> Reservation.changeset(attrs)) do
-        {:ok, reservation} ->
-          if reservation.seats != 0 and reservation.group do
-            update_group_members_prio(reservation)
-          end
-
-          {:ok, reservation}
-
-        {:error, changeset} ->
-          {:error, changeset}
-      end
+      Repo.insert(Reservation.changeset(%Reservation{}, attrs))
     else
       {:error, input_changeset}
     end
@@ -93,22 +84,37 @@ defmodule SeatyReservation.Reservations do
 
   """
   def update_reservation(%Reservation{} = reservation, attrs) do
-    attrs = ensure_atom_keys(attrs)
+    transaction(fn ->
+      reservation = Repo.get!(Reservation, reservation.id)
+      changeset = Reservation.changeset(reservation, ensure_atom_keys(attrs))
+      group_id = reservation.reservation_group_id
 
-    reservation
-    |> Reservation.changeset(attrs)
-    |> Repo.update()
-    |> case do
-      {:ok, updated_reservation} ->
-        if updated_reservation.seats != 0 and updated_reservation.group do
-          update_group_members_prio(updated_reservation)
+      changeset =
+        cond do
+          group_id && Ecto.Changeset.changed?(changeset, :event_id) ->
+            Ecto.Changeset.add_error(changeset, :event_id, "remove this booking from its seating group first")
+
+          Ecto.Changeset.get_field(changeset, :seats) == 0 ->
+            changeset
+            |> Ecto.Changeset.put_change(:prio, 0)
+            |> Ecto.Changeset.put_change(:reservation_group_id, nil)
+
+          group_id && Ecto.Changeset.changed?(changeset, :prio) ->
+            Ecto.Changeset.add_error(changeset, :prio, "set the priority on the seating group page")
+
+          true ->
+            changeset
         end
 
-        {:ok, updated_reservation}
+      case Repo.update(changeset) do
+        {:ok, updated} ->
+          if group_id && is_nil(updated.reservation_group_id), do: dissolve_small_group(group_id)
+          updated
 
-      {:error, changeset} ->
-        {:error, changeset}
-    end
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
   end
 
   @doc """
@@ -124,7 +130,18 @@ defmodule SeatyReservation.Reservations do
 
   """
   def delete_reservation(%Reservation{} = reservation) do
-    Repo.delete(reservation)
+    transaction(fn ->
+      current = Repo.get!(Reservation, reservation.id)
+
+      case Repo.delete(current) do
+        {:ok, deleted} ->
+          if deleted.reservation_group_id, do: dissolve_small_group(deleted.reservation_group_id)
+          deleted
+
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
   end
 
   @doc """
@@ -182,25 +199,6 @@ defmodule SeatyReservation.Reservations do
     Repo.one(query) - 5
   end
 
-  defp update_group_members_prio(%Reservation{} = reservation) do
-    if reservation.group do
-      query =
-        from r in Reservation,
-          where:
-            r.event_id == ^reservation.event_id and
-              r.group == ^reservation.group and
-              r.id != ^reservation.id and
-              r.seats != 0
-
-      Repo.all(query)
-      |> Enum.each(fn other_reservation ->
-        other_reservation
-        |> Reservation.changeset(%{prio: reservation.prio})
-        |> Repo.update()
-      end)
-    end
-  end
-
   defp gen_access_token() do
     :crypto.strong_rand_bytes(32)
     |> Base.encode64()
@@ -231,8 +229,217 @@ defmodule SeatyReservation.Reservations do
         where: r.event_id == ^event_id,
         order_by: [desc: r.prio]
 
+    query |> with_group_number() |> Repo.all()
+  end
+
+  def list_reservation_groups(event_id) do
+    Repo.all(from g in ReservationGroup, where: g.event_id == ^event_id, order_by: g.number)
+  end
+
+  def list_group_summaries(event_id \\ nil) do
+    query =
+      from g in ReservationGroup,
+        join: e in assoc(g, :event),
+        join: r in assoc(g, :reservations),
+        where: r.seats > 0,
+        group_by: [g.id, g.number, e.id, e.code, e.datetime],
+        order_by: [e.datetime, e.id, g.number],
+        select: %{
+          id: g.id,
+          number: g.number,
+          event_id: e.id,
+          event_code: e.code,
+          event_datetime: e.datetime,
+          bookings: count(r.id),
+          seats: sum(r.seats),
+          priority: min(r.prio)
+        }
+
+    query = if is_nil(event_id), do: query, else: from(g in query, where: g.event_id == ^event_id)
     Repo.all(query)
   end
+
+  def get_reservation_group(event_id, id) do
+    Repo.get_by(ReservationGroup, event_id: event_id, id: id)
+  end
+
+  def review_group(event, group, ids) do
+    with {:ok, ids} <- parse_member_ids(ids),
+         {:ok, current} <- current_group_members(event, group),
+         {:ok, selected} <- selected_group_members(event, group, ids) do
+      current_ids = MapSet.new(current, & &1.id)
+      selected_ids = MapSet.new(selected, & &1.id)
+      added = Enum.any?(selected, &(not MapSet.member?(current_ids, &1.id)))
+      dissolving = length(selected) < 2
+
+      if dissolving && is_nil(group) do
+        {:error, :too_few}
+      else
+        priority = if added && !dissolving, do: weighted_priority(selected)
+
+        {:ok,
+         %{
+           selected: selected,
+           removed: Enum.reject(current, &MapSet.member?(selected_ids, &1.id)),
+           dissolving: dissolving,
+           priority: priority || (List.first(selected) && hd(selected).prio),
+           snapshot: {member_snapshot(current), member_snapshot(selected)},
+           seats: Enum.sum_by(selected, & &1.seats)
+         }}
+      end
+    end
+  end
+
+  def save_group(event, group, ids, snapshot) do
+    transaction(fn ->
+      case review_group(event, group, ids) do
+        {:ok, %{snapshot: ^snapshot} = review} -> save_reviewed_group(event, group, review)
+        _ -> Repo.rollback(:stale)
+      end
+    end)
+  end
+
+  def set_group_priority(event, group, value) do
+    with {priority, ""} <- Integer.parse(if(is_binary(value), do: value, else: "")),
+         true <- priority >= -9_223_372_036_854_775_808 and priority <= 9_223_372_036_854_775_807 do
+      transaction(fn ->
+        case current_group_members(event, group) do
+          {:ok, members} ->
+            update_members(members, prio: priority)
+            group
+
+          {:error, reason} ->
+            Repo.rollback(reason)
+        end
+      end)
+    else
+      _ -> {:error, :invalid_priority}
+    end
+  end
+
+  def delete_group(event, group) do
+    transaction(fn ->
+      case current_group_members(event, group) do
+        {:ok, members} ->
+          update_members(members, reservation_group_id: nil)
+          Repo.delete!(group)
+
+        {:error, reason} ->
+          Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp save_reviewed_group(event, group, %{dissolving: true}) do
+    {:ok, members} = current_group_members(event, group)
+    update_members(members, reservation_group_id: nil)
+    Repo.delete!(group)
+    :dissolved
+  end
+
+  defp save_reviewed_group(event, group, review) do
+    group = group || insert_group(event)
+    update_members(review.removed, reservation_group_id: nil)
+
+    update_members(review.selected,
+      reservation_group_id: group.id,
+      prio: review.priority
+    )
+
+    group
+  end
+
+  defp insert_group(event) do
+    {1, _} =
+      Repo.update_all(from(e in Event, where: e.id == ^event.id), inc: [last_group_number: 1])
+
+    number = Repo.get!(Event, event.id).last_group_number
+    Repo.insert!(%ReservationGroup{event_id: event.id, number: number})
+  end
+
+  defp dissolve_small_group(group_id) do
+    members = group_members(group_id)
+
+    if length(members) < 2 do
+      update_members(members, reservation_group_id: nil)
+      Repo.delete!(Repo.get!(ReservationGroup, group_id))
+    end
+  end
+
+  defp current_group_members(_event, nil), do: {:ok, []}
+
+  defp current_group_members(event, group) do
+    if get_reservation_group(event.id, group.id) do
+      {:ok, group_members(group.id)}
+    else
+      {:error, :stale}
+    end
+  end
+
+  defp group_members(group_id) do
+    Repo.all(from r in Reservation, where: r.reservation_group_id == ^group_id, order_by: r.id)
+  end
+
+  defp selected_group_members(event, group, ids) do
+    group_id = group && group.id
+
+    members =
+      Repo.all(
+        from r in Reservation,
+          where: r.event_id == ^event.id and r.seats > 0 and r.id in ^ids,
+          order_by: r.id
+      )
+
+    if length(members) == length(ids) &&
+         Enum.all?(members, &(is_nil(&1.reservation_group_id) || &1.reservation_group_id == group_id)) do
+      {:ok, members}
+    else
+      {:error, :invalid_selection}
+    end
+  end
+
+  defp parse_member_ids(ids) when is_list(ids) do
+    Enum.reduce_while(ids, {:ok, []}, fn id, {:ok, parsed} ->
+      case Integer.parse(if(is_binary(id), do: id, else: "")) do
+        {value, ""} when value > 0 and value <= 9_223_372_036_854_775_807 ->
+          {:cont, {:ok, [value | parsed]}}
+
+        _ ->
+          {:halt, {:error, :invalid_selection}}
+      end
+    end)
+    |> case do
+      {:ok, parsed} -> {:ok, Enum.uniq(parsed)}
+      error -> error
+    end
+  end
+
+  defp parse_member_ids(_), do: {:error, :invalid_selection}
+
+  defp member_snapshot(members) do
+    Enum.map(members, &{&1.id, &1.reservation_group_id, &1.seats, &1.prio})
+  end
+
+  defp weighted_priority(members) do
+    seats = Enum.sum_by(members, & &1.seats)
+    weighted = Enum.sum_by(members, &(&1.seats * &1.prio))
+    rounded = div(abs(weighted) + div(seats, 2), seats)
+    if weighted < 0, do: -rounded, else: rounded
+  end
+
+  defp update_members(members, attrs) do
+    ids = Enum.map(members, & &1.id)
+    timestamp = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+    Repo.update_all(from(r in Reservation, where: r.id in ^ids), set: [updated_at: timestamp] ++ attrs)
+  end
+
+  defp with_group_number(query) do
+    from r in query,
+      left_join: g in ReservationGroup, on: g.id == r.reservation_group_id,
+      select_merge: %{group: g.number}
+  end
+
+  defp transaction(fun), do: Repo.transaction(fun, mode: :immediate)
 
   defp validate_reservation_input(attrs) do
     %Reservation{}
@@ -241,7 +448,6 @@ defmodule SeatyReservation.Reservations do
       :contact,
       :event_id,
       :seats,
-      :group,
       :comment,
       :preferred_row
     ])
@@ -261,9 +467,10 @@ defmodule SeatyReservation.Reservations do
   end
 
   defp ensure_atom_keys(attrs) do
-    Map.new(attrs, fn
-      {k, v} when is_binary(k) -> {String.to_atom(k), v}
-      {k, v} -> {k, v}
+    fields = Reservation.__schema__(:fields) -- [:id, :reservation_group_id, :inserted_at, :updated_at]
+
+    Map.new(for field <- fields, key <- [Atom.to_string(field), field], Map.has_key?(attrs, key) do
+      {field, Map.fetch!(attrs, key)}
     end)
   end
 end

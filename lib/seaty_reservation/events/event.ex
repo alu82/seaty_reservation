@@ -7,6 +7,7 @@ defmodule SeatyReservation.Events.Event do
     field :datetime, :naive_datetime
     field :total_seats, :integer
     field :code, :string
+    field :last_group_number, :integer, default: 0
     belongs_to :production, SeatyReservation.Productions.Production
     has_many :reservations, SeatyReservation.Reservations.Reservation, on_delete: :delete_all
 

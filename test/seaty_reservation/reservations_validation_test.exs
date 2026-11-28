@@ -97,7 +97,7 @@ defmodule SeatyReservation.ReservationsValidationTest do
                Reservations.create_reservation(attrs)
     end
 
-    test "create_reservation/1 accepts group as integer string" do
+    test "create_reservation/1 does not assign a group from booking attributes" do
       event = event_fixture()
 
       attrs = %{
@@ -108,7 +108,7 @@ defmodule SeatyReservation.ReservationsValidationTest do
         "group" => "42"
       }
 
-      assert {:ok, %SeatyReservation.Reservations.Reservation{group: 42}} =
+      assert {:ok, %SeatyReservation.Reservations.Reservation{reservation_group_id: nil}} =
                Reservations.create_reservation(attrs)
     end
 
@@ -183,9 +183,9 @@ defmodule SeatyReservation.ReservationsValidationTest do
       r3 = reservation_fixture(%{"event_id" => event.id})
 
       # Set specific priorities
-      {:ok, _} = Reservations.update_reservation(r1, %{prio: 50, group: 1})
-      {:ok, _} = Reservations.update_reservation(r2, %{prio: 100, group: 2})
-      {:ok, _} = Reservations.update_reservation(r3, %{prio: 75, group: 3})
+      {:ok, _} = Reservations.update_reservation(r1, %{prio: 50})
+      {:ok, _} = Reservations.update_reservation(r2, %{prio: 100})
+      {:ok, _} = Reservations.update_reservation(r3, %{prio: 75})
 
       reservations = Reservations.get_reservations_by_event(event.id)
 

@@ -146,28 +146,14 @@ defmodule SeatyReservation.Allocations do
   Groups are ordered by priority (highest first).
   """
   def group_reservations_by_priority(reservations) do
-    # Sort all reservations by priority (higher priority first)
-    sorted = Enum.sort_by(reservations, fn r -> {-r.prio, r.code} end)
-
-    # Group them, with nil groups being individual
-    # Use a manual grouping to preserve priority order
-    Enum.reduce(sorted, {[], nil, []}, fn res, {groups_acc, current_group, current_group_seats} ->
-      if res.group == nil || res.group != current_group do
-        # Start new group
-        new_groups =
-          if current_group_seats != [], do: groups_acc ++ [current_group_seats], else: groups_acc
-
-        new_current_group_seats = [res]
-        {new_groups, res.group, new_current_group_seats}
-      else
-        # Add to current group
-        {groups_acc, current_group, current_group_seats ++ [res]}
-      end
+    reservations
+    |> Enum.sort_by(fn r -> {-r.prio, r.code} end)
+    |> Enum.group_by(fn
+      %{group: nil, code: code} -> {:reservation, code}
+      %{group: group} -> {:group, group}
     end)
-    |> then(fn {groups_acc, _current_group, current_group_seats} ->
-      # Add the last accumulated group
-      if current_group_seats != [], do: groups_acc ++ [current_group_seats], else: groups_acc
-    end)
+    |> Map.values()
+    |> Enum.sort_by(fn [first | _] -> {-first.prio, first.code} end)
     |> Enum.map(fn res_list ->
       # Convert reservation list to seat list (duplicate codes by seat count)
       Enum.flat_map(res_list, &List.duplicate(&1.code, &1.seats))
