@@ -31,6 +31,11 @@
 </div>
 
 <div id="tab-pane-0" class="block">
+  <% search = @allocation.result["search"] %>
+  <%= if message = partial_allocation_message(search) do %>
+    <p class="my-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><%= message %></p>
+  <% end %>
+
   <div class="min-h-screen p-0 mt-4">
     <%= for {_section, rows} <- SeatyReservation.Room.sections() do %>
       <div class={"grid grid-cols-1 md:grid-cols-#{length(rows)} gap-0"}>
@@ -65,6 +70,16 @@
         <% end %>
       </div>
     <% end %>
+
+    <details :if={search} class="my-4 rounded-lg border border-slate-200 p-3 text-sm text-slate-700">
+      <summary class="cursor-pointer font-medium">Search details</summary>
+      <p class="mt-2">
+        Distance range <%= search["distance_range"] %> ·
+        Search budget <%= search["search_budget"] %> ·
+        States visited <%= search["states_visited"] %> ·
+        Unseated groups <%= search["unallocated_groups"] %>
+      </p>
+    </details>
   </div>
 </div>
 

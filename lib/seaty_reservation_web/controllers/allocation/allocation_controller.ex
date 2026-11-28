@@ -2,31 +2,25 @@ defmodule SeatyReservationWeb.AllocationController do
   use SeatyReservationWeb, :controller
   alias SeatyReservation.Allocations
 
+  alias SeatyReservationWeb.AllocationHTML
+
   def create(conn, %{"event_id" => event_id} = params) do
-    distance_range =
-      case params["distance_range"] do
-        nil -> nil
-        val -> String.to_integer(val)
+    conn =
+      case Allocations.persist_allocation_with_settings(event_id, params) do
+        {:ok, allocation} ->
+          case AllocationHTML.partial_allocation_message(allocation.result["search"]) do
+            nil -> put_flash(conn, :info, "Allocation created successfully.")
+            message -> put_flash(conn, :warning, message)
+          end
+
+        {:error, :invalid_settings} ->
+          put_flash(conn, :error, "Select a valid distance range and search budget.")
+
+        {:error, _changeset} ->
+          put_flash(conn, :error, "Failed to create allocation.")
       end
 
-    persist_result =
-      if distance_range do
-        Allocations.persist_allocation(event_id, distance_range)
-      else
-        Allocations.persist_allocation(event_id)
-      end
-
-    case persist_result do
-      {:ok, _allocation} ->
-        conn
-        |> put_flash(:info, "Allocation created successfully.")
-        |> redirect(to: ~p"/events/#{event_id}")
-
-      {:error, _changeset} ->
-        conn
-        |> put_flash(:error, "Failed to create allocation.")
-        |> redirect(to: ~p"/events/#{event_id}")
-    end
+    redirect(conn, to: ~p"/events/#{event_id}")
   end
 
   def show(conn, %{"event_id" => _event_id, "id" => id}) do

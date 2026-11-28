@@ -15,7 +15,9 @@ defmodule SeatyReservation.Allocations do
   require Logger
 
   @default_distance_range 8
-  @search_budget 10_000
+  @default_search_budget 10_000
+  @search_budgets [@default_search_budget, 25_000, 50_000]
+  @distance_ranges [6, @default_distance_range, 10, 12, 14, 16, 18]
   @single_change_budget 2_500
   import Ecto.Query, warn: false
 
@@ -29,10 +31,13 @@ defmodule SeatyReservation.Allocations do
   def allocate_event(event_id, distance_range \\ @default_distance_range) do
     event_id_int = if is_binary(event_id), do: String.to_integer(event_id), else: event_id
     reservations = Reservations.get_reservations_by_event(event_id_int)
-    allocate_event_from_reservations(reservations, distance_range, event_id_int)
+    {result, _summary} =
+      allocation_run(reservations, distance_range, @default_search_budget, event_id_int)
+
+    result
   end
 
-  defp allocate_event_from_reservations(reservations, distance_range, event_id \\ nil) do
+  defp allocation_run(reservations, distance_range, search_budget, event_id) do
     active_reservations = Enum.filter(reservations, &(&1.seats > 0))
     code_to_group = Map.new(active_reservations, &{&1.code, &1.group})
     location = build_location()
@@ -56,57 +61,82 @@ defmodule SeatyReservation.Allocations do
     {score, placements} = greedy_allocation(location, groups, distance_range, {0, []})
     context = if event_id, do: " event_id=#{event_id}", else: ""
 
-    {score, placements} =
+    {{score, placements}, states_visited, outcome} =
       if score == bsl(1, length(groups)) - 1 do
         Logger.debug(
           "Greedy allocation seated all groups#{context}" <>
             " groups=#{length(groups)} distance_range=#{distance_range}"
         )
 
-        {score, placements}
+        {{score, placements}, 0, "complete"}
       else
-        retry_allocation(location, groups, distance_range, {score, placements}, context)
+        retry_allocation(location, groups, distance_range, {score, placements}, context, search_budget)
       end
 
-    allocation_result(groups, score, placements, code_to_group)
+    summary = %{
+      "distance_range" => distance_range,
+      "search_budget" => search_budget,
+      "states_visited" => states_visited,
+      "unallocated_groups" => length(groups) - length(placements),
+      "outcome" => outcome
+    }
+
+    {allocation_result(groups, score, placements, code_to_group), summary}
   end
 
-  defp retry_allocation(location, groups, range, {_score, placements} = greedy, context) do
+  defp retry_allocation(location, groups, range, {_score, placements} = greedy, context, search_budget) do
     group_count = length(groups)
 
     Logger.info(
       "Searching alternate placements after greedy allocation left groups unallocated" <>
         "#{context} unallocated_groups=#{group_count - length(placements)}" <>
-        " distance_range=#{range} search_budget=#{@search_budget}"
+        " distance_range=#{range} search_budget=#{search_budget}"
     )
 
     # Try changing one decision first, so a deep branch cannot consume the
     # whole budget before the search revisits an earlier placement.
     {best, remaining} =
-      search_allocations(location, groups, range, {0, []}, {greedy, @single_change_budget}, 1)
+      search_allocations(
+        location,
+        groups,
+        range,
+        {0, []},
+        {greedy, @single_change_budget},
+        1,
+        @single_change_budget
+      )
 
-    budget = @search_budget - @single_change_budget + remaining
+    budget = search_budget - @single_change_budget + remaining
 
     {{_score, placements} = best, budget} =
       if length(elem(best, 1)) == group_count do
         {best, budget}
       else
-        search_allocations(location, groups, range, {0, []}, {best, budget}, :unlimited)
+        search_allocations(location, groups, range, {0, []}, {best, budget}, :unlimited, search_budget)
       end
 
     unallocated_count = group_count - length(placements)
-    states_visited = @search_budget - budget
+    states_visited = search_budget - budget
 
     summary =
       "#{context} unallocated_groups=#{unallocated_count} states_visited=#{states_visited}"
 
-    cond do
-      unallocated_count == 0 -> Logger.info("Allocation search seated all groups" <> summary)
-      budget == 0 -> Logger.warning("Allocation search budget exhausted" <> summary)
-      true -> Logger.info("Allocation search finished with groups unallocated" <> summary)
-    end
+    outcome =
+      cond do
+        unallocated_count == 0 ->
+          Logger.info("Allocation search seated all groups" <> summary)
+          "complete"
 
-    best
+        budget == 0 ->
+          Logger.warning("Allocation search budget exhausted" <> summary)
+          "budget_reached"
+
+        true ->
+          Logger.info("Allocation search finished with groups unallocated" <> summary)
+          "search_ended"
+      end
+
+    {best, states_visited, outcome}
   end
 
   @doc """
@@ -159,7 +189,7 @@ defmodule SeatyReservation.Allocations do
     end
   end
 
-  defp search_allocations(_location, _pending, _range, _candidate, {_, 0} = search, _changes),
+  defp search_allocations(_location, _pending, _range, _candidate, {_, 0} = search, _changes, _state_limit),
     do: search
 
   defp search_allocations(
@@ -168,7 +198,8 @@ defmodule SeatyReservation.Allocations do
          range,
          {score, placements} = candidate,
          {{best_score, _} = best, budget},
-         changes
+         changes,
+         state_limit
        ) do
     best = if score > best_score, do: candidate, else: best
     runs = free_runs(location)
@@ -198,14 +229,12 @@ defmodule SeatyReservation.Allocations do
               else
                 if index > 1 do
                   {row, start, _last, distance} = option
-                  phase_budget =
-                    if changes == :unlimited, do: @search_budget, else: @single_change_budget
 
                   Logger.debug(
                     "Trying alternate allocation placement option=#{index} group_size=#{group.size}" <>
                       " reservation_codes=#{inspect(Enum.uniq(group.codes))}" <>
                       " row=#{row + 1} start_seat=#{start + 1} distance=#{distance}" <>
-                      " states_visited=#{phase_budget - budget}"
+                      " states_visited=#{state_limit - budget}"
                   )
                 end
 
@@ -217,7 +246,8 @@ defmodule SeatyReservation.Allocations do
                    range,
                    assignment,
                    search,
-                   if(index == 1, do: changes, else: use_change(changes))
+                   if(index == 1, do: changes, else: use_change(changes)),
+                   state_limit
                  )}
               end
             end)
@@ -227,7 +257,15 @@ defmodule SeatyReservation.Allocations do
           {{best_score, _}, _} = search
 
           if changes != 0 and upper_score - group.weight > best_score do
-            search_allocations(location, remaining, range, candidate, search, use_change(changes))
+            search_allocations(
+              location,
+              remaining,
+              range,
+              candidate,
+              search,
+              use_change(changes),
+              state_limit
+            )
           else
             search
           end
@@ -421,7 +459,10 @@ defmodule SeatyReservation.Allocations do
   Creates an allocation for the given reservations.
   """
   def create_allocation(reservations) when is_list(reservations) do
-    allocate_event_from_reservations(reservations, @default_distance_range)
+    {result, _summary} =
+      allocation_run(reservations, @default_distance_range, @default_search_budget, nil)
+
+    result
   end
 
   def create_allocation(attrs) when is_map(attrs) do
@@ -433,10 +474,38 @@ defmodule SeatyReservation.Allocations do
   Computes the allocation and saves it to the database.
   """
   def persist_allocation(event_id, distance_range \\ @default_distance_range) do
-    event_id_int = if is_binary(event_id), do: String.to_integer(event_id), else: event_id
-    result = allocate_event(event_id_int, distance_range)
+    save_allocation(event_id, distance_range, @default_search_budget)
+  end
 
-    %Allocation{event_id: event_id_int, result: result}
+  @doc "Returns the options and defaults for the staff allocation form."
+  def search_settings do
+    %{
+      distance_ranges: @distance_ranges,
+      search_budgets: @search_budgets,
+      default_distance_range: @default_distance_range,
+      default_search_budget: @default_search_budget
+    }
+  end
+
+  @doc "Validates staff form settings before computing and saving an allocation."
+  def persist_allocation_with_settings(event_id, params) do
+    range_param = Map.get(params, "distance_range", Integer.to_string(@default_distance_range))
+    budget_param = Map.get(params, "search_budget", Integer.to_string(@default_search_budget))
+
+    with range when is_integer(range) <- Enum.find(@distance_ranges, &(to_string(&1) == range_param)),
+         budget when is_integer(budget) <- Enum.find(@search_budgets, &(to_string(&1) == budget_param)) do
+      save_allocation(event_id, range, budget)
+    else
+      nil -> {:error, :invalid_settings}
+    end
+  end
+
+  defp save_allocation(event_id, distance_range, search_budget) do
+    event_id_int = if is_binary(event_id), do: String.to_integer(event_id), else: event_id
+    reservations = Reservations.get_reservations_by_event(event_id_int)
+    {result, summary} = allocation_run(reservations, distance_range, search_budget, event_id_int)
+
+    %Allocation{event_id: event_id_int, result: Map.put(result, "search", summary)}
     |> Allocation.changeset(%{})
     |> Repo.insert()
   end
