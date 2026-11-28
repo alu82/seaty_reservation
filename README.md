@@ -1,15 +1,118 @@
 # SeatyReservation
 
-To start your Phoenix server:
+Phoenix application for theatre seat reservations, using SQLite, LiveView and local email previews.
 
-* Run `mix setup` to install and setup dependencies
-* Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+## Local development on Ubuntu Server 26.04 ARM64
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+Runtime versions are pinned in [mise.toml](mise.toml):
 
-Check mails [in the local phoenix mailbox](http://localhost:4000/dev/mailbox/).
+| Runtime | Version | Reason |
+| --- | --- | --- |
+| Erlang/OTP | 28.5.0.3 | OTP 28, matching the container builds |
+| Elixir | 1.20.2-otp-28 | Matches `Dockerfile` and `Containerfile`; satisfies `mix.exs` and the locked dependencies |
+| Node.js | 24.21.0 | Node 24 LTS; the project has no existing Node version requirement |
 
-Ready to run in production? Please [check our deployment guides](https://hexdocs.pm/phoenix/deployment.html).
+Assets use the standalone binaries managed by Mix: esbuild **0.17.11** and Tailwind **3.3.2**, as configured in `config/config.exs`. There is no `package.json` or npm install step. Hex packages remain pinned by `mix.lock`.
+
+### Prerequisites
+
+For a conventional setup, ask an administrator to install these Ubuntu packages. The commands below do not install them or change system configuration.
+
+| Package | Purpose |
+| --- | --- |
+| `build-essential` | C compiler, make and libc headers for bcrypt's native extension and SQLite's source-build fallback |
+| `binutils` | Assembler and linker (also required by the rootless helper; already present on the setup host) |
+| `inotify-tools` | `inotifywait`, used by Phoenix live reload on Linux |
+| `curl`, `ca-certificates` | Download mise, runtimes and dependencies over HTTPS |
+| `git` | Clone the repository |
+| `libssl3t64`, `libncurses6`, `libtinfo6`, `libstdc++6`, `zlib1g` | Runtime libraries for the precompiled Erlang and asset tools |
+
+No system Erlang, Elixir, Node.js, SQLite server or `erlang-dev` package is needed: mise's Erlang distribution includes the NIF headers, and Exqlite bundles SQLite.
+
+If `build-essential` and `inotify-tools` are missing and administrator installation is unavailable, use the repository's rootless alternative:
+
+```sh
+bash scripts/install-local-build-tools.sh
+export PATH="${XDG_DATA_HOME:-$HOME/.local/share}/seaty-dev/bin:$PATH"
+```
+
+This Ubuntu 26.04 ARM64 helper uses `apt-get download` and `dpkg-deb -x` to extract packages under your user data directory. It installs no packages into the system and does not run maintainer scripts. It downloads `gcc-15-aarch64-linux-gnu`, `cpp-15-aarch64-linux-gnu`, `gcc-15-base`, `libgcc-15-dev`, `libc6-dev`, `linux-libc-dev`, `libisl23`, `libmpc3`, `libmpfr6`, `libgmp10`, `libzstd1`, `zlib1g`, `make`, `libinotifytools0`, and `inotify-tools`. These provide the compiler, headers, compiler libraries and file watcher. Existing Ubuntu package indexes and the runtime libraries listed above are required; ask an administrator to refresh stale indexes if downloads fail.
+
+### Install runtimes and dependencies
+
+Install mise into your home directory if it is not already available (see the [official installation instructions](https://mise.jdx.dev/getting-started.html)):
+
+```sh
+curl -fsSL https://mise.run -o /tmp/seaty-install-mise.sh
+sh /tmp/seaty-install-mise.sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+From the repository root:
+
+```sh
+mise trust
+mise install
+mise exec -- elixir --version
+mise exec -- node --version
+mise exec -- mix local.hex --force
+mise exec -- mix local.rebar --force
+mise exec -- mix setup
+mise exec -- mix test
+```
+
+The repository explicitly selects Ubuntu 26.04 precompiled Erlang builds because [mise does not detect that target automatically](https://mise.jdx.dev/lang/erlang.html). Use a current mise version that supports `erlang.precompiled_os = "ubuntu-26.04"` (this setup was verified with mise 2026.10.6). Installation stays in your home directory.
+
+`mix setup` fetches Hex dependencies, compiles native extensions, creates and migrates `seaty_reservation_dev.db`, seeds a Development production with six future events (`DEV1`–`DEV6`), and downloads/builds the ARM64 asset tools. Re-running setup preserves the sample events. After those dates pass, create new events through the admin UI. Tests create/migrate a separate `seaty_reservation_test.db`; neither database is committed.
+
+Set `SY_DATABASE_PATH` to override the development database location. Relative paths resolve from `config/`; the default is in the repository root. Use a writable path and never point development at a production database.
+
+### Start development
+
+```sh
+mise exec -- mix phx.server
+# Or, for an interactive shell:
+mise exec -- iex -S mix phx.server
+```
+
+Visit [localhost:4000](http://localhost:4000) and view captured emails in the [local mailbox](http://localhost:4000/dev/mailbox/). SMTP credentials are unnecessary for development and tests. The development server listens on all interfaces on port 4000. For a remote server, an SSH tunnel (`ssh -L 4000:localhost:4000 your-server`) makes the application available in your local browser.
+
+All commands use `mise exec`, so shell configuration changes are unnecessary. To use `mix`, `elixir` and `node` directly in the current Bash session, run `eval "$(mise activate bash)"`. For a persistent user-local tool path, add it to an ignored `mise.local.toml`:
+
+```toml
+[env]
+_.path = ["/absolute/path/to/your/.local/share/seaty-dev/bin"]
+```
+
+Run `mise trust mise.local.toml` after creating that file. Keep personal paths and secrets out of the committed `mise.toml`.
+
+### Create the first admin user
+
+Setup creates sample events but no user accounts. Read credentials into environment variables instead of storing them in source or shell history:
+
+```sh
+read -r -p "Admin email: " SY_ADMIN_EMAIL
+read -r -s -p "Admin password (at least 12 characters): " SY_ADMIN_PASSWORD
+export SY_ADMIN_EMAIL SY_ADMIN_PASSWORD
+mise exec -- mix run -e 'SeatyReservation.Release.create_first_admin([System.fetch_env!("SY_ADMIN_EMAIL"), System.fetch_env!("SY_ADMIN_PASSWORD")])'
+unset SY_ADMIN_EMAIL SY_ADMIN_PASSWORD
+```
+
+Log in at [/users/log_in](http://localhost:4000/users/log_in). The command skips creation if an admin already exists.
+
+## DB Migration
+
+```sh
+mise exec -- mix ecto.gen.migration <name>
+
+mise exec -- mix ecto.migrate
+```
+
+## Deployment
+
+For a Deployment to a Scaleway VPS see [Deployment Guide](README_Deployment.md).
+
+After Reading and understanding it, just execute `build-deploy.sh`.
 
 ## Learn more
 
@@ -18,44 +121,6 @@ Ready to run in production? Please [check our deployment guides](https://hexdocs
 * Docs: <https://hexdocs.pm/phoenix>
 * Forum: <https://elixirforum.com/c/phoenix-forum>
 * Source: <https://github.com/phoenixframework/phoenix>
-
-## Setup
-
-create app with ```mix phx.new seaty_reservation --database sqlite3```
-
-create and migrate to schema with
-
-```sh
-mix ecto.migrate
-```
-
-## Create first Admin User
-
-After running migrations, seed the database with an admin user:
-
-```sh
-mix run -e "SeatyReservation.Release.create_first_admin(["admin@example", "xxxx"])"
-```
-
-```sh
-/opt/seaty/bin/seaty_reservation rpc 'SeatyReservation.Release.create_first_admin(["admin@example", "xxxx"])'
-```
-
-This creates the first admin user with full access rights. The password and email are passed via environment variables to avoid storing secrets in the repository. Change the password afterwards via the frontend.
-
-## DB Migration
-
-```sh
-mix ecto.gen.migration <name>
-
-mix ecto.migrate
-```
-
-## Deployment
-
-For a Deployment to a Scaleway VPS see [Deployment Guide](README_Deployment.md).
-
-After Reading and understanding it, just execute `build-deploy.sh`.
 
 ## Backlog
 
