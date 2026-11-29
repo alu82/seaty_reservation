@@ -141,6 +141,21 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
     end
   end
 
+  test "explains the waiting list and gives a guest example in both languages", %{conn: conn} do
+    german = html_response(get(conn, ~p"/reservations/new"), 200)
+    assert german =~ "über das Formular für die gewünschte Anzahl auf die Warteliste"
+    assert german =~ "Ihre bestehende Reservierungsnummer im Kommentarfeld"
+    assert german =~ "wähle „Bis 2 Tage vor der Aufführung“"
+    assert german =~ "bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren"
+
+    english = Gettext.with_locale(SeatyReservationWeb.Gettext, "en", fn ->
+      html_response(get(conn, ~p"/reservations/new"), 200)
+    end)
+
+    assert english =~ "How long does my waiting-list entry stay active"
+    assert english =~ "until 20 November 2027 at 16:00"
+  end
+
   describe "create reservation" do
     test "redirects to show when data is valid", %{conn: conn} do
       event = event_fixture()

@@ -184,3 +184,24 @@ msgstr "Kind regards,\nAlexander Ludwig on behalf of Südtiroler Volksbühne Mü
 
 msgid "Waitlist"
 msgstr "Waiting list"
+
+msgid "Kann ich später noch zusätzliche Karten bestellen?"
+msgstr "Can I book additional tickets later?"
+
+msgid "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich für die zusätzlichen Karten auf die Warteliste setzen lassen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
+msgstr "If enough seats are available to book directly, you can book additional tickets separately. If there are too few, you can join the waiting list for the extra tickets. In both cases, enter your existing reservation number in the comment field. We will do our best to seat you together."
+
+msgid "Was wenn ich mehr Karten benötige als noch verfügbar sind?"
+msgstr "What if I need more tickets than are available?"
+
+msgid "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich über das Formular für die gewünschte Anzahl auf die Warteliste setzen lassen."
+msgstr "If there are too few seats available to book directly for your group, use the form to join the waiting list for the number of tickets you need."
+
+msgid "Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehen?"
+msgstr "How long does my waiting-list entry stay active, and how can I withdraw it?"
+
+msgid "Ihr Eintrag gilt bis zu der Frist, die Sie im Formular gewählt haben. Wenn Sie die Karten nicht mehr benötigen, schreiben Sie bitte an %{contact}."
+msgstr "Your entry stays active until the deadline you selected in the form. If you no longer need the tickets, please email %{contact}."
+
+msgid "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Bis 2 Tage vor der Aufführung“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
+msgstr "Suppose I want to attend the performance on 22 November 2027 at 16:00 and choose “Until 2 days before the performance”. The team can reserve tickets for me until 20 November 2027 at 16:00. If my plans change before then, I email the team."

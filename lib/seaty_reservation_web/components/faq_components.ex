@@ -5,6 +5,7 @@ defmodule SeatyReservationWeb.FaqComponents do
   use Phoenix.Component
 
   import SeatyReservationWeb.CoreComponents
+  import SeatyReservationWeb.Commons, only: [box_office_email: 0]
   use Gettext, backend: SeatyReservationWeb.Gettext
 
   @doc """
@@ -44,7 +45,7 @@ defmodule SeatyReservationWeb.FaqComponents do
       </:item>
       <:item question={gettext("Kann ich später noch zusätzliche Karten bestellen?")}>
         <%= gettext(
-          "Ja, zusätzliche Karten können Sie gerne separat buchen. Bitte geben Sie dabei Ihre bestehende Reservierungsnummer an. Wir bemühen uns, die Plätze angrenzend zu vergeben, können dies jedoch nicht garantieren."
+          "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich für die zusätzlichen Karten auf die Warteliste setzen lassen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
         ) %>
       </:item>
       <:item question={gettext("Kann ich meine Reservierung stornieren?")}>
@@ -54,8 +55,21 @@ defmodule SeatyReservationWeb.FaqComponents do
       </:item>
       <:item question={gettext("Was wenn ich mehr Karten benötige als noch verfügbar sind?")}>
         <%= gettext(
-          "Bitte kontaktieren Sie uns per E-Mail. Wir setzen Sie gerne auf unsere Warteliste und reservieren die gewünschten Karten für Sie, sobald welche verfügbar werden."
+          "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich über das Formular für die gewünschte Anzahl auf die Warteliste setzen lassen."
         ) %>
+      </:item>
+      <:item question={gettext("Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehen?")}>
+        <p>
+          <%= gettext(
+            "Ihr Eintrag gilt bis zu der Frist, die Sie im Formular gewählt haben. Wenn Sie die Karten nicht mehr benötigen, schreiben Sie bitte an %{contact}.",
+            contact: box_office_email()
+          ) %>
+        </p>
+        <p class="mt-2">
+          <%= gettext(
+            "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Bis 2 Tage vor der Aufführung“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
+          ) %>
+        </p>
       </:item>
     </.faq>
     """

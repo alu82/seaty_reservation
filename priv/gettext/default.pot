@@ -194,3 +194,24 @@ msgstr ""
 
 msgid "Waitlist"
 msgstr ""
+
+msgid "Kann ich später noch zusätzliche Karten bestellen?"
+msgstr ""
+
+msgid "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich für die zusätzlichen Karten auf die Warteliste setzen lassen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
+msgstr ""
+
+msgid "Was wenn ich mehr Karten benötige als noch verfügbar sind?"
+msgstr ""
+
+msgid "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich über das Formular für die gewünschte Anzahl auf die Warteliste setzen lassen."
+msgstr ""
+
+msgid "Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehen?"
+msgstr ""
+
+msgid "Ihr Eintrag gilt bis zu der Frist, die Sie im Formular gewählt haben. Wenn Sie die Karten nicht mehr benötigen, schreiben Sie bitte an %{contact}."
+msgstr ""
+
+msgid "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Bis 2 Tage vor der Aufführung“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
+msgstr ""
