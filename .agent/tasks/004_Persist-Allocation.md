@@ -1,5 +1,7 @@
 # ID-004: Persist Quotation
 
+This story records the original allocation persistence design. See the [current seating group and allocation guide](../../README.md#seating-groups-and-allocations) for the staff workflow.
+
 ## User story
 
 As the responsible for events I want that my allocations are stored so that I can access them instead of recreating them every time.

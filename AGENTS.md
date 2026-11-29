@@ -81,9 +81,15 @@ Reservation codes are unique within an event.
 
 ### Priority
 
-- Lower numbers represent higher priority.
-- New reservations receive `min(existing_prio) - 5`.
+- The allocator considers larger `prio` values first and breaks ties by reservation code.
+- New reservations receive the event's lowest nonzero priority minus 5, or 995 if there is no nonzero priority.
 - Cancelled reservations always have `prio = 0`.
+
+### Seating Groups
+
+- A seating group belongs to one event and contains at least two active reservations. Each reservation can belong to one group.
+- Creating a group or adding members gives all selected members the rounded, seat-weighted average of their priorities. Staff can also set a shared priority on the group page.
+- Removing a member preserves its current priority. Cancellation clears membership and resets priority to zero. A group dissolves when fewer than two members remain. Deleting or dissolving a group keeps the remaining reservations and their priorities.
 
 ### Guest Access
 
@@ -116,7 +122,9 @@ Both creation and updates enforce:
 reserved + requested <= total_seats
 ```
 
-Seat allocation is handled by the `Allocations` context. Allocations are persisted to the database and can be created, viewed, and deleted through the event detail page.
+### Allocation
+
+The `Allocations` context seats each individual reservation or seating group in one contiguous block within a row. It starts with a greedy pass in priority order. If any groups remain unseated, bounded backtracking explores alternate placements and keeps the best result found, favoring higher-priority groups. Allocations are persisted and can be created, viewed, and deleted through the event detail page.
 
 ### Authorization
 
@@ -125,14 +133,14 @@ Access is role-based, enforced by the `Authorization` context and two router pip
 - `:authenticated` — requires a logged-in user (`UserAuth.require_authenticated_user/2`).
 - `:authorized` — checks the per-route permission declared via `private: %{authorization: {:action, Schema}}` (`UserAuth.check_authorization/2`).
 
-Guest reservation routes (`/`, `/reservations/new`, `/reservations/:id`, `POST /reservations`) use `:authorized` only, so anonymous guests may create and view their own reservations by token. All admin routes (events, productions, reservations management, allocations, users) require both pipelines.
+Guest reservation routes (`/`, `/reservations/new`, `/reservations/:id`, `POST /reservations`) use `:authorized` only, so anonymous guests may create and view their own reservations by token. All admin routes (events, productions, reservations management, seating groups, allocations, users) require both pipelines.
 
 Roles (`User.role`, `Ecto.Enum`, defined in `Authorization.can/1`):
 
 - `anonymous` — create/show `Reservation`
 - `user` — same as anonymous (default for new accounts)
-- `reader` — read events, productions, reservations, allocations
-- `editor` — full CRUD on events, productions, reservations, allocations
+- `reader` — read events, productions, reservations, seating groups, allocations
+- `editor` — full CRUD on events, productions, reservations, seating groups, allocations
 - `admin` — full CRUD including users
 
 Permission grants are declared in `Authorization.can/1`. Do not expose admin actions on routes missing the `:authorized` pipeline, and keep new admin routes under the `:authenticated` + `:authorized` scope.

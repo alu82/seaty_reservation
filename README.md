@@ -2,6 +2,16 @@
 
 Phoenix application for theatre seat reservations, using SQLite, LiveView and local email previews.
 
+## Seating groups and allocations
+
+1. In **Reservations**, select the performance and scroll to **Groups**. Editors and admins can choose **Create seating group**, select at least two active reservations, then choose **Review group** and **Save group**.
+2. Open a group by its number to view its members. To change membership, update the selection and review it before saving. To set the same priority for every member, use **Set priority** under **Group settings**. Deleting a group keeps its reservations and their current priorities.
+3. Open the performance’s event detail page. Under **Allocations**, editors and admins can choose the settings and select **Create Allocation**. Open the saved allocation to see the seat plan and any unseated reservations under **Not Allocated**. New allocations show the settings and number of states visited under **Search details**.
+
+**Distance range** controls how far the allocator can go beyond the best available distance score when a group or individual reservation has no preferred rows. The default is 8. **Search budget** caps how many states the allocator can explore when the first pass leaves groups unseated. The default is 10,000, with options for 25,000 and 50,000.
+
+A partial result is saved with the best plan found. If the search reached its budget, a complete plan may still exist, so try a larger budget if available. If the search finished with groups still unseated, try a different distance range.
+
 ## Local development on Ubuntu Server 26.04 ARM64
 
 Runtime versions are pinned in [mise.toml](mise.toml):
@@ -107,6 +117,8 @@ mise exec -- mix ecto.gen.migration <name>
 
 mise exec -- mix ecto.migrate
 ```
+
+The seating group migration carries forward legacy group numbers that have at least two active reservations on the same event. Cancelled reservations and active reservations from groups with fewer than two active members are left ungrouped. If migrated members had different priorities, they receive the same rounded, seat-weighted average priority.
 
 ## Deployment
 
