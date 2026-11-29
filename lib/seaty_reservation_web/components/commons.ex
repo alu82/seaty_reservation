@@ -1,11 +1,13 @@
 defmodule SeatyReservationWeb.Commons do
   use Gettext, backend: SeatyReservationWeb.Gettext
 
-  def format_events(events) do
+  def box_office_email, do: "kartenreservierung@suedtiroler-volksbuehne.de"
+
+  def format_events(events, availability_label \\ gettext("Plätze verfügbar")) do
     Enum.map(
       events,
       fn {dt, seats, _active, id} ->
-        display_text = ~s{#{format_datetime(dt)} (#{seats} #{gettext("Plätze verfügbar")})}
+        display_text = ~s{#{format_datetime(dt)} (#{seats} #{availability_label})}
         {display_text, id}
       end
     )

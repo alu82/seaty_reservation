@@ -175,7 +175,7 @@ Do not execute `mix format`.
 
 Schema changes require an Ecto migration.
 
-Customer-facing text must use Gettext with both German and English translations.
+Customer-facing text must use Gettext with both German and English translations. Write staff-facing admin text directly in English. Shared components use English on admin routes.
 
 ## Important Files
 

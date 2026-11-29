@@ -122,3 +122,65 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Wir haben Ihnen eine Bestätigung an die angegebene E-Mail Adresse geschickt. Sollten Sie diese nicht erhalten haben, wenden Sie sich bitte an %{contact}. Die Details zu Ihrer Reservierung können Sie auch jederzeit unter diesem Link aufrufen."
 msgstr ""
+
+msgid "Waiting list entry confirmed"
+msgstr "Wartelisteneintrag bestätigt"
+
+msgid "Until when may we reserve tickets for you if they become available?"
+msgstr "Bis wann dürfen wir frei werdende Karten für Sie reservieren?"
+
+msgid "Until the box office pickup deadline (30 minutes before the performance)"
+msgstr "Bis zur Abholfrist an der Abendkasse (30 Minuten vor Beginn)"
+
+msgid "Until 1 day before the performance"
+msgstr "Bis 1 Tag vor der Aufführung"
+
+msgid "Until 2 days before the performance"
+msgstr "Bis 2 Tage vor der Aufführung"
+
+msgid "Until 3 days before the performance"
+msgstr "Bis 3 Tage vor der Aufführung"
+
+msgid "Until 1 week before the performance"
+msgstr "Bis 1 Woche vor der Aufführung"
+
+msgid "Join waiting list"
+msgstr "Auf die Warteliste setzen"
+
+msgid "You are on the waiting list. Check your email for details."
+msgstr "Sie stehen auf der Warteliste. Weitere Informationen erhalten Sie per E-Mail."
+
+msgid "Your entry was saved, but email delivery failed. Please contact the box office."
+msgstr "Ihr Eintrag wurde gespeichert. Die E-Mail konnte nicht zugestellt werden. Bitte kontaktieren Sie die Kartenreservierung."
+
+msgid "Seats are available. Please reserve directly."
+msgstr "Es sind Plätze frei. Bitte reservieren Sie direkt."
+
+msgid "The performance or your chosen waiting period has closed."
+msgstr "Die Aufführung oder Ihre gewählte Wartefrist ist bereits abgelaufen."
+
+msgid "Check your email and party size. Your party must fit within the performance capacity."
+msgstr "Bitte prüfen Sie Ihre E-Mail-Adresse und die Anzahl der Plätze. Die Gruppe muss in die Aufführung passen."
+
+msgid "Too few seats. You can join the waiting list for your whole party."
+msgstr "Zu wenige freie Plätze. Sie können Ihre gesamte Gruppe auf die Warteliste setzen."
+
+msgid "Dear %{name},"
+msgstr "Sehr geehrte/r %{name},"
+
+msgid "You are on our waiting list for %{count} seat for the performance on %{date} at %{time}."
+msgid_plural "You are on our waiting list for %{count} seats for the performance on %{date} at %{time}."
+msgstr[0] "Sie stehen mit %{count} Platz für die Vorstellung am %{date} um %{time} Uhr auf unserer Warteliste."
+msgstr[1] "Sie stehen mit %{count} Plätzen für die Vorstellung am %{date} um %{time} Uhr auf unserer Warteliste."
+
+msgid "If we can allocate seats to you by %{date}, you will automatically receive a reservation confirmation."
+msgstr "Sollten Ihnen bis zum %{date} Plätze zugeteilt werden können, erhalten Sie automatisch eine Reservierungsbestätigung."
+
+msgid "If you no longer need the seats, please send a short message to %{contact}."
+msgstr "Sollten Sie die Plätze nicht mehr benötigen, bitten wir um eine kurze Mitteilung an %{contact}."
+
+msgid "Kind regards,\nAlexander Ludwig on behalf of Südtiroler Volksbühne München e.V."
+msgstr "Herzlichen Gruß,\nAlexander Ludwig im Namen der Südtiroler Volksbühne München e.V."
+
+msgid "Waitlist"
+msgstr "Warteliste"

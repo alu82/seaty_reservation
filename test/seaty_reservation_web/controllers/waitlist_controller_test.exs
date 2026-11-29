@@ -1,0 +1,167 @@
+defmodule SeatyReservationWeb.WaitlistControllerTest do
+  use SeatyReservationWeb.ConnCase
+  import SeatyReservation.EventsFixtures
+  import SeatyReservation.ReservationsFixtures
+  import Swoosh.TestAssertions
+  alias SeatyReservation.Reservations
+
+  test "guest joins, reader cannot promote, editor creates the booking and sends its private link", %{conn: conn} do
+    event = event_fixture(%{datetime: ~N[2099-05-02 19:00:00], total_seats: 5})
+    original = reservation_fixture(%{"event_id" => event.id, "seats" => "4"})
+    comment = "Please seat us near the aisle.\nOne guest uses a walking aid."
+    attrs = %{
+      event_id: event.id,
+      name: "Queue guest",
+      seats: 3,
+      contact: "party@example.org",
+      notice_minutes: 30,
+      comment: comment
+    }
+    assert redirected_to(post(conn, ~p"/reservations", intent: "waitlist", reservation: attrs)) == ~p"/reservations/new"
+    [entry] = Reservations.waiting_list(event.id)
+    {:email, receipt} = assert_email_sent()
+    assert receipt.subject == "Wartelisteneintrag bestätigt"
+    assert receipt.text_body == """
+           Sehr geehrte/r Queue guest,
+
+           Sie stehen mit 3 Plätzen für die Vorstellung am 02.05.2099 um 19:00 Uhr auf unserer Warteliste.
+
+           Sollten Ihnen bis zum 02.05.2099 Plätze zugeteilt werden können, erhalten Sie automatisch eine Reservierungsbestätigung.
+
+           Sollten Sie die Plätze nicht mehr benötigen, bitten wir um eine kurze Mitteilung an kartenreservierung@suedtiroler-volksbuehne.de.
+
+           Herzlichen Gruß,
+           Alexander Ludwig im Namen der Südtiroler Volksbühne München e.V.
+           """ |> String.trim_trailing()
+    refute receipt.text_body =~ "/waiting-list/"
+    assert {:ok, _} = Reservations.update_reservation(original, %{seats: 1})
+
+    path = ~p"/events/#{event}/waiting-list/#{entry.id}/promote"
+    assert redirected_to(post(reader_conn(conn), path)) == ~p"/"
+    staff = editor_conn(conn)
+    page = html_response(get(staff, ~p"/events/#{event}"), 200)
+    assert page =~ path
+    assert page =~ comment
+    assert redirected_to(post(staff, path)) == ~p"/events/#{event}"
+    {:email, confirmation} = assert_email_sent()
+    assert confirmation.html_body =~ "?token="
+    assert Enum.any?(Reservations.get_reservations_by_event(event.id), fn reservation ->
+             reservation.comment == comment and reservation.follow_up_status == :open
+           end)
+    assert Reservations.waiting_list(event.id) == []
+  end
+
+  test "the event dropdown labels performances available only through the waiting list", %{conn: conn} do
+    datetime = ~N[2099-05-02 19:00:00]
+    full = event_fixture(%{datetime: datetime, total_seats: 5})
+    available = event_fixture(%{datetime: datetime, total_seats: 2})
+    queued = event_fixture(%{datetime: datetime, total_seats: 4})
+    inactive = event_fixture(%{datetime: datetime, total_seats: 0, active: false})
+    soon = NaiveDateTime.from_erl!(:calendar.local_time()) |> NaiveDateTime.add(15, :minute)
+    closed = event_fixture(%{datetime: soon, total_seats: 2})
+
+    reservation_fixture(%{"event_id" => full.id, "seats" => "5"})
+    reservation_fixture(%{"event_id" => closed.id, "seats" => "2"})
+    reservation_fixture(%{"event_id" => queued.id, "seats" => "2"})
+
+    assert {:ok, _} = Reservations.join_waitlist(%{
+      event_id: queued.id,
+      name: "Queue guest",
+      seats: 3,
+      contact: "party@example.org",
+      notice_minutes: 30
+    })
+
+    page = conn |> get(~p"/reservations/new") |> html_response(200) |> Floki.parse_document!()
+    option = fn event ->
+      page |> Floki.find(~s(#event-select option[value="#{event.id}"])) |> Floki.text()
+    end
+
+    assert option.(full) == "02.05.2099 19:00 (Warteliste)"
+    assert option.(queued) == "02.05.2099 19:00 (Warteliste)"
+    assert option.(available) =~ "(2 Plätze verfügbar)"
+    assert option.(inactive) =~ "(0 Plätze verfügbar)"
+    assert option.(closed) =~ "(0 Plätze verfügbar)"
+  end
+
+  test "the guest must explicitly select a waiting list deadline", %{conn: conn} do
+    event = event_fixture(%{datetime: ~N[2099-05-02 19:00:00], total_seats: 5})
+    reservation_fixture(%{"event_id" => event.id, "seats" => "5"})
+    attrs = %{event_id: event.id, name: "Queue guest", seats: 3, contact: "party@example.org"}
+
+    page = conn |> get(~p"/reservations/new") |> html_response(200) |> Floki.parse_document!()
+    assert Floki.text(Floki.find(page, "label[for=waitlist-notice]")) =~
+             "Bis wann dürfen wir frei werdende Karten für Sie reservieren?"
+
+    assert [{"option", [{"value", ""}], _} | _] =
+             Floki.find(page, "#waitlist-notice[required] option")
+
+    assert Floki.find(page, "#waitlist-notice option[selected]") == []
+    refute Floki.text(page) =~ "Wenn zu wenige Plätze frei sind"
+
+    for request <- [attrs, Map.put(attrs, :notice_minutes, "")] do
+      assert redirected_to(post(conn, ~p"/reservations", intent: "waitlist", reservation: request)) ==
+               ~p"/reservations/new"
+    end
+
+    assert Reservations.waiting_list(event.id) == []
+    refute_email_sent()
+  end
+
+  test "the event table links every party that fits and refreshes after booking", %{conn: conn} do
+    event = event_fixture(%{datetime: ~N[2099-05-02 19:00:00], total_seats: 10})
+    original = reservation_fixture(%{"event_id" => event.id, "seats" => "10"})
+    attrs = %{event_id: event.id, name: "Queue guest", seats: 7, contact: "large@example.org", notice_minutes: 30}
+    {:ok, large} = Reservations.join_waitlist(attrs)
+    {:ok, medium} = Reservations.join_waitlist(%{attrs | seats: 3, contact: "medium@example.org"})
+    {:ok, small} = Reservations.join_waitlist(%{attrs | seats: 2, contact: "small@example.org"})
+    assert {:ok, _} = Reservations.update_reservation(original, %{seats: 7})
+
+    event_path = ~p"/events/#{event}"
+    large_path = ~p"/events/#{event}/waiting-list/#{large.id}/promote"
+    medium_path = ~p"/events/#{event}/waiting-list/#{medium.id}/promote"
+    small_path = ~p"/events/#{event}/waiting-list/#{small.id}/promote"
+    staff = editor_conn(conn)
+    page = html_response(get(staff, event_path), 200)
+
+    assert page =~ ~s(id="waiting-list")
+    assert page =~ "Waiting list"
+    assert page =~ "Create reservation"
+    assert page =~ "large@example.org"
+    refute page =~ large_path
+    assert page =~ medium_path
+    assert page =~ small_path
+    refute html_response(get(reader_conn(conn), event_path), 200) =~ medium_path
+
+    assert redirected_to(post(staff, medium_path)) == event_path
+    refute html_response(get(staff, event_path), 200) =~ small_path
+    assert {:error, :unavailable} = Reservations.promote_waitlist(event.id, small.id)
+  end
+
+  test "staff can remove a waiting party after an email request", %{conn: conn} do
+    event = event_fixture(%{datetime: ~N[2099-05-02 19:00:00], total_seats: 5})
+    other_event = event_fixture()
+    booking = reservation_fixture(%{"event_id" => event.id, "seats" => "4"})
+    attrs = %{event_id: event.id, name: "Queue guest", seats: 3, contact: "party@example.org", notice_minutes: 30}
+    {:ok, entry} = Reservations.join_waitlist(attrs)
+    assert {:ok, _} = Reservations.update_reservation(booking, %{seats: 3})
+
+    event_path = ~p"/events/#{event}"
+    remove_path = ~p"/events/#{event}/waiting-list/#{entry.id}"
+    staff = editor_conn(conn)
+
+    assert redirected_to(delete(reader_conn(conn), remove_path)) == ~p"/"
+    assert {:error, :unavailable} = Reservations.remove_waitlist_entry(other_event.id, entry.id)
+    assert Reservations.public_availability(event) == 0
+    assert html_response(get(staff, event_path), 200) =~ remove_path
+    assert redirected_to(delete(staff, remove_path)) == event_path
+    assert Reservations.waiting_list(event.id) == []
+    assert Reservations.public_availability(event) == 2
+  end
+
+  test "old guest withdrawal URLs have no routes" do
+    for method <- ["GET", "DELETE"] do
+      assert :error = Phoenix.Router.route_info(SeatyReservationWeb.Router, method, "/waiting-list/old-token", "localhost")
+    end
+  end
+end

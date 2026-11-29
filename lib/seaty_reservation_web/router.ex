@@ -28,6 +28,15 @@ defmodule SeatyReservationWeb.Router do
     plug :require_authenticated_user
   end
 
+  pipeline :staff do
+    plug :staff_locale
+  end
+
+  defp staff_locale(conn, _opts) do
+    Gettext.put_locale(SeatyReservationWeb.Gettext, "en")
+    conn
+  end
+
   scope "/", SeatyReservationWeb do
     pipe_through [:browser, :authorized]
 
@@ -76,7 +85,13 @@ defmodule SeatyReservationWeb.Router do
   end
 
   scope "/", SeatyReservationWeb do
-    pipe_through [:browser, :authenticated, :authorized]
+    pipe_through [:browser, :authenticated, :authorized, :staff]
+
+    post "/events/:id/waiting-list/:entry_id/promote", EventController, :promote,
+      private: %{authorization: {:update, Reservation}}
+
+    delete "/events/:id/waiting-list/:entry_id", EventController, :remove_waitlist_entry,
+      private: %{authorization: {:delete, Reservation}}
 
     # Events
     get "/events", EventController, :index,

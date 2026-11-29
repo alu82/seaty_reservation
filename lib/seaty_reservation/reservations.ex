@@ -10,6 +10,125 @@ defmodule SeatyReservation.Reservations do
   alias SeatyReservation.Events.Event
   alias SeatyReservation.Events
 
+  alias SeatyReservation.Reservations.WaitlistEntry
+  alias SeatyReservation.{Mailer, ReservationEmail}
+
+  def waiting_list(event_id), do: Repo.all(active_waitlist(event_id))
+
+  defp active_waitlist(event_id) do
+    now = waitlist_now()
+
+    from entry in WaitlistEntry,
+      where: entry.event_id == ^event_id and entry.expires_at > ^now,
+      order_by: entry.id
+  end
+
+  # Performances are entered and displayed as venue-local wall times.
+  defp waitlist_now, do: NaiveDateTime.from_erl!(:calendar.local_time())
+
+  def waitlist_signup_open?(datetime) do
+    datetime
+    |> waitlist_deadline(30)
+    |> NaiveDateTime.after?(waitlist_now())
+  end
+
+  defp waitlist_deadline(datetime, notice_minutes) do
+    NaiveDateTime.add(datetime, -notice_minutes, :minute)
+  end
+
+  def public_availability(event) do
+    if Repo.exists?(active_waitlist(event.id)) do
+      0
+    else
+      event.total_seats - get_reservation_count(event.id)
+    end
+  end
+
+  def book_public(attrs) do
+    transaction(fn ->
+      cs = validate_reservation_input(attrs) |> Ecto.Changeset.validate_number(:seats, greater_than: 0)
+      unless cs.valid?, do: Repo.rollback(cs)
+      event = Repo.get(Event, cs.changes.event_id)
+      unless event && event.active, do: Repo.rollback(:closed)
+      if cs.changes.seats > public_availability(event), do: Repo.rollback(:capacity)
+      case create_reservation(cs.changes) do
+        {:ok, reservation} -> {reservation, event}
+        {:error, error} -> Repo.rollback(error)
+      end
+    end)
+  end
+
+  def join_waitlist(attrs) do
+    result = transaction(fn ->
+      cs = WaitlistEntry.changeset(attrs)
+      unless cs.valid?, do: Repo.rollback(:invalid)
+      event = Repo.get(Event, cs.changes.event_id)
+      unless event && event.active, do: Repo.rollback(:closed)
+      expires = waitlist_deadline(event.datetime, Ecto.Changeset.get_field(cs, :notice_minutes))
+      now = waitlist_now()
+      unless NaiveDateTime.after?(expires, now), do: Repo.rollback(:closed)
+      if cs.changes.seats > event.total_seats, do: Repo.rollback(:invalid)
+      if cs.changes.seats <= public_availability(event), do: Repo.rollback(:available)
+      Repo.delete_all(from w in WaitlistEntry, where: w.event_id == ^event.id and w.expires_at <= ^now)
+
+      entry_changeset = Ecto.Changeset.change(cs, expires_at: expires)
+
+      case Repo.insert(entry_changeset) do
+        {:ok, entry} -> {entry, event}
+        {:error, _} -> Repo.rollback(:invalid)
+      end
+    end)
+
+    notify_waitlist(result, &ReservationEmail.waitlist/2)
+  end
+
+  def promote_waitlist(event_id, entry_id) do
+    result = transaction(fn ->
+      event = Repo.get!(Event, event_id)
+      entry_id =
+        case Ecto.Type.cast(:id, entry_id) do
+          {:ok, id} -> id
+          :error -> Repo.rollback(:unavailable)
+        end
+      entry = Repo.one(from entry in active_waitlist(event.id), where: entry.id == ^entry_id)
+
+      unless event.active && NaiveDateTime.after?(event.datetime, waitlist_now()) &&
+               entry &&
+               entry.seats <= event.total_seats - get_reservation_count(event.id),
+        do: Repo.rollback(:unavailable)
+
+      attrs = Map.take(entry, [:event_id, :name, :seats, :contact, :comment])
+      case create_reservation(attrs) do
+        {:ok, reservation} ->
+          Repo.delete!(entry)
+          {reservation, event}
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+
+    notify_waitlist(result, &ReservationEmail.confirmation/2)
+  end
+
+  defp notify_waitlist({:ok, {record, event}}, email) do
+    case Mailer.deliver(email.(record, event)) do
+      {:ok, _} -> {:ok, record}
+      {:error, _} -> {:mail_failed, record}
+    end
+  end
+
+  defp notify_waitlist(error, _email), do: error
+
+  def remove_waitlist_entry(event_id, entry_id) do
+    with {:ok, event_id} <- Ecto.Type.cast(:id, event_id),
+         {:ok, entry_id} <- Ecto.Type.cast(:id, entry_id),
+         {1, _} <- Repo.delete_all(from entry in WaitlistEntry,
+           where: entry.event_id == ^event_id and entry.id == ^entry_id) do
+      :ok
+    else
+      _ -> {:error, :unavailable}
+    end
+  end
+
   @doc """
   Returns the list of reservations.
 
@@ -95,6 +214,14 @@ defmodule SeatyReservation.Reservations do
     transaction(fn ->
       reservation = Repo.get!(Reservation, reservation.id)
       changeset = Reservation.changeset(reservation, ensure_atom_keys(attrs))
+      with true <- changeset.valid?,
+           %Event{} = destination <- Repo.get(Event, Ecto.Changeset.get_field(changeset, :event_id)) do
+        previous = if destination.id == reservation.event_id, do: reservation.seats, else: 0
+        requested = Ecto.Changeset.get_field(changeset, :seats)
+        if requested > previous && get_reservation_count(destination.id) + requested - previous > destination.total_seats do
+          Repo.rollback(Ecto.Changeset.add_error(changeset, :seats, "exceeds capacity", validation: :capacity))
+        end
+      end
       group_id = reservation.reservation_group_id
 
       changeset =

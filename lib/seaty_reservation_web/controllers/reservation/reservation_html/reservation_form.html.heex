@@ -11,7 +11,7 @@
     field={f[:event_id]}
     type="select"
     label={gettext("Aufführung")}
-    options={format_events(@events)}
+    options={public_event_options(@events)}
     prompt={gettext("Bitte auswählen")}
     id="event-select"
     required
@@ -39,6 +39,25 @@
         )
       }
     />
+    <fieldset id="waitlist-fields" hidden>
+      <.input
+        type="select"
+        id="waitlist-notice"
+        name="reservation[notice_minutes]"
+        value=""
+        label={gettext("Until when may we reserve tickets for you if they become available?")}
+        prompt={gettext("Bitte auswählen")}
+        options={[
+          {gettext("Until the box office pickup deadline (30 minutes before the performance)"), 30},
+          {gettext("Until 1 day before the performance"), 1440},
+          {gettext("Until 2 days before the performance"), 2880},
+          {gettext("Until 3 days before the performance"), 4320},
+          {gettext("Until 1 week before the performance"), 10080}
+        ]}
+        required
+        disabled
+      />
+    </fieldset>
     <div class="text-sm text-zinc-600">
       Informationen zu unseren Datenschutzpraktiken finden sich in unseren
       <.link class="underline" href="https://www.suedtiroler-volksbuehne.de/page/imprint">
@@ -49,6 +68,7 @@
 
   <:actions>
     <.button id="submit-button"><%= gettext("Reservieren") %></.button>
+    <.button id="join-waitlist" name="intent" value="waitlist"><%= gettext("Join waiting list") %></.button>
   </:actions>
 
   <div id="inactive-event-message">
@@ -93,7 +113,26 @@
       }
     }
 
-    eventSelect.addEventListener('change', toggleFormFields);
-    toggleFormFields();
+    const capacity = <%= Jason.encode!(Map.new(@events, fn {_, seats, _, id} -> {id, seats} end)) |> Phoenix.HTML.raw() %>;
+    const seats = eventFormFields.querySelector('input[type="number"]');
+    const waitlistFields = document.getElementById('waitlist-fields');
+    const waitlistNotice = document.getElementById('waitlist-notice');
+    function updateAvailability() {
+      toggleFormFields();
+      const wait = activeEventIds.includes(Number(eventSelect.value)) &&
+        Number(seats.value || 1) > capacity[eventSelect.value];
+      waitlistFields.hidden = !wait;
+      waitlistNotice.disabled = !wait;
+      if (wait) {
+        submitButton.disabled = true;
+        submitButton.classList.add('hidden');
+      }
+      const join = document.getElementById('join-waitlist');
+      join.hidden = !wait;
+      join.disabled = !wait;
+    }
+    seats.addEventListener('input', updateAvailability);
+    eventSelect.addEventListener('change', updateAvailability);
+    updateAvailability();
   });
 </script>

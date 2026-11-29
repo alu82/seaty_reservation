@@ -48,46 +48,31 @@ defmodule SeatyReservationWeb.ReservationController do
     render(conn, :new, changeset: changeset, events: get_events_for_dropdown())
   end
 
-  def create(conn, %{"reservation" => reservation_params}) do
-    event_id = reservation_params["event_id"]
+  def create(conn, %{"intent" => "waitlist", "reservation" => attrs}) do
+    message = case Reservations.join_waitlist(attrs) do
+      {:ok, _} -> {:info, gettext("You are on the waiting list. Check your email for details.")}
+      {:mail_failed, _} -> {:error, gettext("Your entry was saved, but email delivery failed. Please contact the box office.")}
+      {:error, :available} -> {:info, gettext("Seats are available. Please reserve directly.")}
+      {:error, :closed} -> {:error, gettext("The performance or your chosen waiting period has closed.")}
+      _ -> {:error, gettext("Check your email and party size. Your party must fit within the performance capacity.")}
+    end
+    {kind, text} = message
+    conn |> put_flash(kind, text) |> redirect(to: ~p"/reservations/new")
+  end
 
-    # Check if event_id is present and valid
-    cond do
-      is_nil(event_id) or event_id == "" ->
-        {:error, changeset} = Reservations.create_reservation(reservation_params)
-        render_invalid_reservation(conn, changeset)
-
-      true ->
-        event = Events.get_event!(event_id)
-        number_of_reservations = Reservations.get_reservation_count(event_id)
-
-        reservations_seats =
-          if reservation_params["seats"] == "" do
-            0
-          else
-            String.to_integer(reservation_params["seats"])
-          end
-
-        if event.total_seats >= number_of_reservations + reservations_seats do
-          case Reservations.create_reservation(reservation_params) do
-            {:ok, reservation} ->
-              deliver(ReservationEmail.confirmation(reservation, event))
-
-              conn
-              |> put_flash(:info, gettext("Reservierung erfolgreich angelegt."))
-              |> redirect(to: ~p"/reservations/#{reservation}?token=#{reservation.token}")
-
-            {:error, %Ecto.Changeset{} = changeset} ->
-              render_invalid_reservation(conn, changeset)
-          end
-        else
-          conn
-          |> put_flash(
-            :error,
-            gettext("Zu wenig verfügbare Plätze. Bitte wählen Sie eine andere Aufführung.")
-          )
-          |> redirect(to: ~p"/reservations/new")
-        end
+  def create(conn, %{"reservation" => attrs}) do
+    case Reservations.book_public(attrs) do
+      {:ok, {reservation, event}} ->
+        deliver(ReservationEmail.confirmation(reservation, event))
+        conn |> put_flash(:info, gettext("Reservierung erfolgreich angelegt."))
+        |> redirect(to: ~p"/reservations/#{reservation}?token=#{reservation.token}")
+      {:error, :closed} ->
+        conn |> put_flash(:error, gettext("The performance or your chosen waiting period has closed."))
+        |> redirect(to: ~p"/reservations/new")
+      {:error, :capacity} ->
+        conn |> put_flash(:error, gettext("Too few seats. You can join the waiting list for your whole party."))
+        |> redirect(to: ~p"/reservations/new")
+      {:error, changeset} -> render_invalid_reservation(conn, changeset)
     end
   end
 
@@ -120,42 +105,25 @@ defmodule SeatyReservationWeb.ReservationController do
     return_params = list_params(params)
     complete_follow_up = params["complete_follow_up"] == "1"
     reservation = Reservations.get_reservation!(id)
-    event_id = reservation_params["event_id"]
-    event = Events.get_event!(event_id)
-    number_of_reservations = Reservations.get_reservation_count(reservation_params["event_id"])
 
-    new_reservations_seats =
-      if reservation_params["seats"] == "" do
-        0
-      else
-        String.to_integer(reservation_params["seats"])
-      end
+    case Reservations.update_reservation(reservation, reservation_params, complete_follow_up: complete_follow_up) do
+      {:ok, reservation} ->
+        if reservation_params["resend_mail"] == "true" do
+          event = Events.get_event!(reservation_params["event_id"])
+          deliver(ReservationEmail.confirmation(reservation, event))
+        end
 
-    # to calculate the total seats after the update, we have to know the old number of seats
-    next_total_seats = number_of_reservations - reservation.seats + new_reservations_seats
+        conn
+        |> put_flash(:info, "Reservation #{reservation.code} updated successfully.")
+        |> redirect(to: list_path(return_params, reservation.event_id))
 
-    if event.total_seats >= next_total_seats do
-      case Reservations.update_reservation(reservation, reservation_params, complete_follow_up: complete_follow_up) do
-        {:ok, reservation} ->
-          if reservation_params["resend_mail"] == "true" do
-            event = Events.get_event!(reservation_params["event_id"])
-            deliver(ReservationEmail.confirmation(reservation, event))
-          end
-
-          conn
-          |> put_flash(:info, "Reservation #{reservation.code} updated successfully.")
-          |> redirect(to: list_path(return_params, event.id))
-
-        {:error, %Ecto.Changeset{} = changeset} ->
+      {:error, %Ecto.Changeset{} = changeset} ->
+        if match?({_, [validation: :capacity]}, changeset.errors[:seats]) do
+          conn |> put_flash(:error, "There are not enough seats available. Please choose another performance.")
+          |> redirect(to: ~p"/reservations/#{id}/edit?#{return_params}")
+        else
           render_edit(conn, reservation, changeset, return_params)
-      end
-    else
-      conn
-      |> put_flash(
-        :error,
-        "There are not enough seats available. Please choose another performance."
-      )
-      |> redirect(to: ~p"/reservations/#{id}/edit?#{return_params}")
+        end
     end
   end
 
@@ -248,10 +216,7 @@ defmodule SeatyReservationWeb.ReservationController do
     Enum.map(
       Events.get_all_future(),
       fn ev ->
-        reserved_seats = Reservations.get_reservation_count(ev.id)
-        total_seats = ev.total_seats
-        reservable_seats = total_seats - reserved_seats
-        {ev.datetime, reservable_seats, ev.active, ev.id}
+        {ev.datetime, Reservations.public_availability(ev), ev.active, ev.id}
       end
     )
   end

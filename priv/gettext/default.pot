@@ -132,3 +132,65 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Bitte wählen Sie eine Aufführung aus."
 msgstr ""
+
+msgid "Waiting list entry confirmed"
+msgstr ""
+
+msgid "Until when may we reserve tickets for you if they become available?"
+msgstr ""
+
+msgid "Until the box office pickup deadline (30 minutes before the performance)"
+msgstr ""
+
+msgid "Until 1 day before the performance"
+msgstr ""
+
+msgid "Until 2 days before the performance"
+msgstr ""
+
+msgid "Until 3 days before the performance"
+msgstr ""
+
+msgid "Until 1 week before the performance"
+msgstr ""
+
+msgid "Join waiting list"
+msgstr ""
+
+msgid "You are on the waiting list. Check your email for details."
+msgstr ""
+
+msgid "Your entry was saved, but email delivery failed. Please contact the box office."
+msgstr ""
+
+msgid "Seats are available. Please reserve directly."
+msgstr ""
+
+msgid "The performance or your chosen waiting period has closed."
+msgstr ""
+
+msgid "Check your email and party size. Your party must fit within the performance capacity."
+msgstr ""
+
+msgid "Too few seats. You can join the waiting list for your whole party."
+msgstr ""
+
+msgid "Dear %{name},"
+msgstr ""
+
+msgid "You are on our waiting list for %{count} seat for the performance on %{date} at %{time}."
+msgid_plural "You are on our waiting list for %{count} seats for the performance on %{date} at %{time}."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "If we can allocate seats to you by %{date}, you will automatically receive a reservation confirmation."
+msgstr ""
+
+msgid "If you no longer need the seats, please send a short message to %{contact}."
+msgstr ""
+
+msgid "Kind regards,\nAlexander Ludwig on behalf of Südtiroler Volksbühne München e.V."
+msgstr ""
+
+msgid "Waitlist"
+msgstr ""

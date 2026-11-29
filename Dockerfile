@@ -26,6 +26,7 @@ FROM debian:trixie-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
+    tzdata \
     libncurses6 \
     libstdc++6 \
     openssl \
@@ -41,6 +42,7 @@ WORKDIR /app
 COPY --from=build --chown=seaty:seaty /app/_build/prod/rel/seaty_reservation ./
 
 ENV DATABASE_PATH=/data/seaty_reservation.db \
+    TZ=Europe/Berlin \
     LANG=C.UTF-8 \
     PORT=4000 \
     PHX_SERVER=true

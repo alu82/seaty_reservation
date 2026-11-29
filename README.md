@@ -159,5 +159,8 @@ After Reading and understanding it, just execute `build-deploy.sh`.
 * [x] allocation endpoint [Story](.agent/tasks/003_Make-Allocation.md)
 * [ ] Cancel reservation feature (until event hasn't started)
 * [ ] simple captcha?
-* [ ] localization, texts (for restricted pages)
 * [ ] ics file in confirmation mail
+
+## Interface language
+
+The staff interface uses English. Guest-facing text uses Gettext for German and English.
