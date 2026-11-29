@@ -2,6 +2,14 @@
 
 Phoenix application for theatre seat reservations, using SQLite, LiveView and local email previews.
 
+## Waiting lists
+
+Guests join through the reservation form when their full party cannot book directly. The confirmation email acknowledges the entry and gives the box-office address for withdrawal requests. Each guest chooses a cutoff of 30 minutes, 1 day, 2 days, 3 days, or 1 week before the performance.
+
+On the event detail page, **Waiting list** shows entries in arrival order with the guest's comments, cutoff, and balcony preference. Editors and admins can choose **Create reservation** for any party that fits the seats currently available. This sends the reservation confirmation and saves any balcony consent as an internal note for staff when assigning seats. Use **Remove** when a guest asks to withdraw.
+
+While the list has an active entry, available seats go through staff booking. Once all entries have been booked, removed, or expired, guests can book any remaining seats directly while online reservations are open.
+
 ## Seating groups and allocations
 
 1. In **Reservations**, select the performance and scroll to **Groups**. Editors and admins can choose **Create seating group**, select at least two active reservations, then choose **Review group** and **Save group**.
@@ -125,6 +133,8 @@ The seating group migration carries forward legacy group numbers that have at le
 For a Deployment to a Scaleway VPS see [Deployment Guide](README_Deployment.md).
 
 After Reading and understanding it, just execute `build-deploy.sh`.
+
+Waiting-list cutoffs use the application's local clock. The Docker image uses `Europe/Berlin`. For a standalone release, set the host time zone or the service's `TZ` to match the local time used when entering performances.
 
 ## Learn more
 
