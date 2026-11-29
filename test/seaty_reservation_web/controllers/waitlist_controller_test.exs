@@ -15,10 +15,12 @@ defmodule SeatyReservationWeb.WaitlistControllerTest do
       seats: 3,
       contact: "party@example.org",
       notice_minutes: 30,
-      comment: comment
+      comment: comment,
+      balcony_ok: "true"
     }
     assert redirected_to(post(conn, ~p"/reservations", intent: "waitlist", reservation: attrs)) == ~p"/reservations/new"
     [entry] = Reservations.waiting_list(event.id)
+    assert entry.balcony_ok
     {:email, receipt} = assert_email_sent()
     assert receipt.subject == "Wartelisteneintrag bestätigt"
     assert receipt.text_body == """
@@ -42,11 +44,15 @@ defmodule SeatyReservationWeb.WaitlistControllerTest do
     page = html_response(get(staff, ~p"/events/#{event}"), 200)
     assert page =~ path
     assert page =~ comment
+    table = Floki.parse_document!(page)
+    assert "Balcony" in Enum.map(Floki.find(table, "th"), &(&1 |> Floki.text() |> String.trim()))
+    assert table |> Floki.find("#waiting-list td") |> Enum.any?(&(String.trim(Floki.text(&1)) == "Yes"))
     assert redirected_to(post(staff, path)) == ~p"/events/#{event}"
     {:email, confirmation} = assert_email_sent()
     assert confirmation.html_body =~ "?token="
     assert Enum.any?(Reservations.get_reservations_by_event(event.id), fn reservation ->
-             reservation.comment == comment and reservation.follow_up_status == :open
+             reservation.comment == comment and reservation.follow_up_status == :open and
+               reservation.internal_comment == "Guest accepts balcony seating."
            end)
     assert Reservations.waiting_list(event.id) == []
   end
@@ -97,6 +103,12 @@ defmodule SeatyReservationWeb.WaitlistControllerTest do
              Floki.find(page, "#waitlist-notice[required] option")
 
     assert Floki.find(page, "#waitlist-notice option[selected]") == []
+    assert Floki.find(page, "#waitlist-fields[disabled] #waitlist-balcony-ok[type=checkbox]") != []
+    assert Floki.find(page, "#waitlist-balcony-ok[checked]") == []
+    assert Floki.text(page) =~ "Ich bin auch mit Plätzen auf der Empore einverstanden."
+    assert Floki.text(page) =~ "Wie sind die Plätze auf der Empore?"
+    assert Floki.text(Floki.find(page, "[id^=faq-answer-]")) =~ "Auf der Empore stehen Tische etwas abseits des Hauptbereichs. Die Sicht auf die Bühne ist gut, ähnlich wie von den hinteren Plätzen im Saal."
+    refute Floki.text(Floki.find(page, "form")) =~ "Auf der Empore stehen Tische"
     refute Floki.text(page) =~ "Wenn zu wenige Plätze frei sind"
 
     for request <- [attrs, Map.put(attrs, :notice_minutes, "")] do
@@ -113,6 +125,7 @@ defmodule SeatyReservationWeb.WaitlistControllerTest do
     original = reservation_fixture(%{"event_id" => event.id, "seats" => "10"})
     attrs = %{event_id: event.id, name: "Queue guest", seats: 7, contact: "large@example.org", notice_minutes: 30}
     {:ok, large} = Reservations.join_waitlist(attrs)
+    refute large.balcony_ok
     {:ok, medium} = Reservations.join_waitlist(%{attrs | seats: 3, contact: "medium@example.org"})
     {:ok, small} = Reservations.join_waitlist(%{attrs | seats: 2, contact: "small@example.org"})
     assert {:ok, _} = Reservations.update_reservation(original, %{seats: 7})

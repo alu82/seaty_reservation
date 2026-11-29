@@ -8,6 +8,7 @@ defmodule SeatyReservation.Reservations.WaitlistEntry do
     field :contact, :string
     field :seats, :integer
     field :comment, :string
+    field :balcony_ok, :boolean, default: false
     field :notice_minutes, :integer, virtual: true
     field :expires_at, :naive_datetime
     timestamps()
@@ -15,8 +16,8 @@ defmodule SeatyReservation.Reservations.WaitlistEntry do
 
   def changeset(attrs) do
     %__MODULE__{}
-    |> cast(attrs, [:event_id, :name, :contact, :seats, :comment, :notice_minutes])
-    |> validate_required([:event_id, :name, :contact, :seats, :notice_minutes])
+    |> cast(attrs, [:event_id, :name, :contact, :seats, :comment, :notice_minutes, :balcony_ok])
+    |> validate_required([:event_id, :name, :contact, :seats, :notice_minutes, :balcony_ok])
     |> validate_number(:seats, greater_than: 0, less_than_or_equal_to: 20)
     |> validate_inclusion(:notice_minutes, [30, 1_440, 2_880, 4_320, 10_080])
     |> update_change(:contact, &(&1 |> String.trim() |> String.downcase()))

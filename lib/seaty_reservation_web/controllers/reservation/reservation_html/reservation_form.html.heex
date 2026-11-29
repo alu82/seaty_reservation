@@ -39,7 +39,7 @@
         )
       }
     />
-    <fieldset id="waitlist-fields" hidden>
+    <fieldset id="waitlist-fields" class="space-y-4" hidden disabled>
       <.input
         type="select"
         id="waitlist-notice"
@@ -55,7 +55,13 @@
           {gettext("Until 1 week before the performance"), 10080}
         ]}
         required
-        disabled
+      />
+      <.input
+        type="checkbox"
+        id="waitlist-balcony-ok"
+        name="reservation[balcony_ok]"
+        value={false}
+        label={gettext("Balcony seating would also work for me.")}
       />
     </fieldset>
     <div class="text-sm text-zinc-600">
@@ -116,13 +122,12 @@
     const capacity = <%= Jason.encode!(Map.new(@events, fn {_, seats, _, id} -> {id, seats} end)) |> Phoenix.HTML.raw() %>;
     const seats = eventFormFields.querySelector('input[type="number"]');
     const waitlistFields = document.getElementById('waitlist-fields');
-    const waitlistNotice = document.getElementById('waitlist-notice');
     function updateAvailability() {
       toggleFormFields();
       const wait = activeEventIds.includes(Number(eventSelect.value)) &&
         Number(seats.value || 1) > capacity[eventSelect.value];
       waitlistFields.hidden = !wait;
-      waitlistNotice.disabled = !wait;
+      waitlistFields.disabled = !wait;
       if (wait) {
         submitButton.disabled = true;
         submitButton.classList.add('hidden');

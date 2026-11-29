@@ -71,6 +71,11 @@ defmodule SeatyReservationWeb.FaqComponents do
           ) %>
         </p>
       </:item>
+      <:item question={gettext("What are the seats in the balcony like?")}>
+        <%= gettext(
+          "The balcony has tables and is separate from the main seating area. The view of the stage is good, similar to the view from the back of the main hall."
+        ) %>
+      </:item>
     </.faq>
     """
   end

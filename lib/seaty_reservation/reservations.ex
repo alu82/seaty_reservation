@@ -98,6 +98,8 @@ defmodule SeatyReservation.Reservations do
         do: Repo.rollback(:unavailable)
 
       attrs = Map.take(entry, [:event_id, :name, :seats, :contact, :comment])
+      attrs = if entry.balcony_ok, do: Map.put(attrs, :internal_comment, "Guest accepts balcony seating."), else: attrs
+
       case create_reservation(attrs) do
         {:ok, reservation} ->
           Repo.delete!(entry)

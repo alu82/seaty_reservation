@@ -205,3 +205,12 @@ msgstr "Ihr Eintrag gilt bis zu der Frist, die Sie im Formular gewählt haben. W
 
 msgid "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Bis 2 Tage vor der Aufführung“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
 msgstr "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Bis 2 Tage vor der Aufführung“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
+
+msgid "Balcony seating would also work for me."
+msgstr "Ich bin auch mit Plätzen auf der Empore einverstanden."
+
+msgid "The balcony has tables and is separate from the main seating area. The view of the stage is good, similar to the view from the back of the main hall."
+msgstr "Auf der Empore stehen Tische etwas abseits des Hauptbereichs. Die Sicht auf die Bühne ist gut, ähnlich wie von den hinteren Plätzen im Saal."
+
+msgid "What are the seats in the balcony like?"
+msgstr "Wie sind die Plätze auf der Empore?"

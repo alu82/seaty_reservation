@@ -30,6 +30,7 @@
     <:col :let={entry} label="Email"><%= entry.contact %></:col>
     <:col :let={entry} label="Seats"><%= entry.seats %></:col>
     <:col :let={entry} label="Waiting until"><%= format_datetime(entry.expires_at) %></:col>
+    <:col :let={entry} label="Balcony"><%= if entry.balcony_ok, do: "Yes", else: "No" %></:col>
     <:col :let={entry} label="Comment">
       <span class="whitespace-pre-wrap [overflow-wrap:anywhere]"><%= entry.comment %></span>
     </:col>
