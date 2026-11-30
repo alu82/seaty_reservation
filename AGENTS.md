@@ -62,6 +62,7 @@ A theatre performance with:
 - date
 - `total_seats`
 - `active`
+- `waitlist_enabled` (defaults to true)
 
 An event has many reservations.
 
@@ -105,12 +106,14 @@ There is no guest login.
 
 ### Cancellation
 
-Cancellation is always a soft cancel:
+Cancelling a reservation performs a soft cancel:
 
 - `seats = 0`
 - `prio = 0`
 - `internal_comment = "storniert"`
 - send cancellation email
+
+Staff with reservation delete permission can permanently remove a reservation through the separate delete action.
 
 ### Capacity
 
@@ -198,7 +201,7 @@ Never:
 
 - commit secrets
 - remove the capacity guard
-- expose admin functionality outside the `:auth` pipeline
+- expose admin functionality outside the `:authenticated` and `:authorized` pipelines
 - edit generated assets under `priv/static/assets`
 
 Always:

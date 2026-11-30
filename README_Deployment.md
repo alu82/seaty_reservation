@@ -1,12 +1,14 @@
-# Phoenix Deployment Guide
+# Deploy a standalone release to a VPS
 
-This guide describes how to deploy the Seaty Phoenix application to a freshly provisioned server.
+Use `build-deploy.sh` after the one-time setup below. The script builds the release with Podman, transfers it to the selected host, runs migrations, and restarts the service. The manual release steps below cover the same workflow.
 
 ---
 
 ## 0. Prerequisites (once)
 
-Configure `~/.ssh/config`
+The build machine needs Podman, SSH, and rsync. The VPS needs rsync, a `seaty` service account, a systemd service named `seaty` that runs the release from `/opt/seaty`, and a writable directory for the SQLite database. This setup uses Caddy to proxy HTTPS to the application port.
+
+Configure the SSH alias for the target environment in `~/.ssh/config`. The script uses `seaty-test`, `seaty-int`, or `seaty-prod`.
 
 ```sh
 Host seaty-prod
@@ -33,26 +35,27 @@ Restart Caddy.
 
 ## 2. Configure environment variables (once)
 
-The following environment variables are required in `/etc/seaty/seaty.env`:
+Set the deployment environment in `/etc/seaty/seaty.env`:
 
 ```sh
 PHX_SERVER=true
 PORT=4000
 PHX_HOST=example.com
-DATABASE_PATH=/var/lib/seaty/seaty_test.db
+DATABASE_PATH=/var/lib/seaty/seaty_reservation.db
+TZ=Europe/Berlin
 SECRET_KEY_BASE=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 SY_API_URL=https://example.com
-SY_BASIC_AUTH_USER=user
-SY_BASIC_AUTH_PASSWORD=xxxxxxxxxxxxxxxxx
 
 SY_SMTP_USER=mail@example.com
 SY_SMTP_PASSWORD='xxxxxxxxxxxxxxxxxxxxxxxxx'
-
-SY_MAIL_SUBJECT=Int
 ```
 
-Afterwards setting the variables change the permissions.
+For an existing deployment, keep `DATABASE_PATH` pointed at its SQLite database. Set `TZ` or the host time zone to the local time used when entering performances. Waiting-list cutoffs use the application's local clock.
+
+Set the optional `SY_MAIL_SUBJECT` to customize the subject prefix for reservation confirmations.
+
+Restrict access to the environment file:
 
 ```sh
 chown root:seaty /etc/seaty/seaty.env
@@ -81,7 +84,7 @@ podman cp seaty-build:/app/_build/prod/rel/seaty_reservation _build/prod/rel/
 podman rm seaty-build
 ```
 
-## 3. Upload the release
+## 4. Upload the release
 
 Copy the release to the server:
 
@@ -113,7 +116,7 @@ ssh seaty-prod \
     --property=User=seaty \
     --property=WorkingDirectory=/opt/seaty \
     --property=EnvironmentFile=/etc/seaty/seaty.env \
-    env PHX_SERVER=false \
+    env -u PHX_SERVER \
     /opt/seaty/bin/seaty_reservation eval "SeatyReservation.Release.migrate()"'
 ```
 

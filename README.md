@@ -8,9 +8,13 @@ Guests join through the reservation form when their full party cannot book direc
 
 On the event detail page, **Waiting list** shows entries in arrival order with the guest's comments, cutoff, and balcony preference. Editors and admins can choose **Create reservation** for any party that fits the seats currently available. This sends the reservation confirmation and saves any balcony consent as an internal note for staff when assigning seats. Use **Remove** when a guest asks to withdraw.
 
-In event settings, **Waiting list** is enabled by default. Set it to **No** to close new signups for that performance. Staff can keep working through existing entries.
+The event overview shows **Waiting list** as **Yes** or **No**. It defaults to **Yes**. Set it to **No** in event settings to close new signups for that performance.
 
-While the list has an active entry, available seats go through staff booking. Once all entries have been booked, removed, or expired, guests can book any remaining seats directly while online reservations are open.
+Existing entries keep their priority even when signup is closed. While the list has an active entry, available seats go through staff booking. Once all entries have been booked, removed, or expired, guests can book any remaining seats directly while online reservations are open.
+
+## Reservation follow-ups
+
+Use **To do** in **Reservations** to see active bookings with an open follow-up. Staff can flag a booking, mark the follow-up done, or reopen it.
 
 ## Seating groups and allocations
 
@@ -21,6 +25,8 @@ While the list has an active entry, available seats go through staff booking. On
 **Distance range** controls how far the allocator can go beyond the best available distance score when a group or individual reservation has no preferred rows. The default is 8. **Search budget** caps how many states the allocator can explore when the first pass leaves groups unseated. The default is 10,000, with options for 25,000 and 50,000.
 
 A partial result is saved with the best plan found. If the search reached its budget, a complete plan may still exist, so try a larger budget if available. If the search finished with groups still unseated, try a different distance range.
+
+For printable materials, open a saved allocation and use the **Tickets** or **Reservation Cards** tab.
 
 ## Local development on Ubuntu Server 26.04 ARM64
 
@@ -132,11 +138,8 @@ The seating group migration carries forward legacy group numbers that have at le
 
 ## Deployment
 
-For a Deployment to a Scaleway VPS see [Deployment Guide](README_Deployment.md).
-
-After Reading and understanding it, just execute `build-deploy.sh`.
-
-Waiting-list cutoffs use the application's local clock. The Docker image uses `Europe/Berlin`. For a standalone release, set the host time zone or the service's `TZ` to match the local time used when entering performances.
+- [Standalone VPS deployment](README_Deployment.md) uses `build-deploy.sh` to build and upload the release, migrate the database, and restart the systemd service.
+- [Coolify deployment](README_Coolify.md) uses `Dockerfile` and a persistent SQLite volume. The container runs migrations on startup.
 
 ## Learn more
 
@@ -148,30 +151,9 @@ Waiting-list cutoffs use the application's local clock. The Docker image uses `E
 
 ## Backlog
 
-* [x] setup base project
-* [x] create form for reservation creation (:new)
-* [x] implement :create
-* [x] send confirmation mail
-* [x] create some fields of reservation automatically (code, time, ...)
-* [x] deployment
-* [x] implement validation when creating reservation (incl. sold out message)
-* [x] custom edit form, option to resend email confirmation when editing
-* [x] retry when cration failed due to duplicate code
-* [x] layout
-* [x] localization, texts (for customer facing pages)
-* [x] dataprivacy text
-* [x] route access restrictions
-* [x] make user comment field multiline
-* [x] make additional comment field, so that user comment must not be edited
-* [x] Confirmation Page on mobile devices (text to long, overlays with reservation number)
-* [x] No event (date) should be selected when loading the page
-* [x] show available seats (when inactive available seat are shown, filter which event is shown based on time)
-* [x] cancel reservation template --> [Story](.agent/tasks/001_Cancellation-Mail.md)
-* [x] print ticket feature [Story](.agent/tasks/004_Print_Tickets.md)
-* [x] allocation endpoint [Story](.agent/tasks/003_Make-Allocation.md)
-* [ ] Cancel reservation feature (until event hasn't started)
-* [ ] simple captcha?
-* [ ] ics file in confirmation mail
+- [ ] Let guests cancel their own reservations before the performance starts.
+- [ ] Consider a simple CAPTCHA.
+- [ ] Attach an ICS file to reservation confirmations.
 
 ## Interface language
 
