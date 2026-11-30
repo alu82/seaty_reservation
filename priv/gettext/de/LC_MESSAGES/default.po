@@ -188,14 +188,14 @@ msgstr "Warteliste"
 msgid "Kann ich später noch zusätzliche Karten bestellen?"
 msgstr "Kann ich später noch zusätzliche Karten bestellen?"
 
-msgid "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich für die zusätzlichen Karten auf die Warteliste setzen lassen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
-msgstr "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich für die zusätzlichen Karten auf die Warteliste setzen lassen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
+msgid "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich bei geöffneter Warteliste für die zusätzlichen Karten eintragen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
+msgstr "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich bei geöffneter Warteliste für die zusätzlichen Karten eintragen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
 
 msgid "Was wenn ich mehr Karten benötige als noch verfügbar sind?"
 msgstr "Was wenn ich mehr Karten benötige als noch verfügbar sind?"
 
-msgid "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich über das Formular für die gewünschte Anzahl auf die Warteliste setzen lassen."
-msgstr "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich über das Formular für die gewünschte Anzahl auf die Warteliste setzen lassen."
+msgid "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich bei geöffneter Warteliste über das Formular für die gewünschte Anzahl eintragen."
+msgstr "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich bei geöffneter Warteliste über das Formular für die gewünschte Anzahl eintragen."
 
 msgid "Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehen?"
 msgstr "Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehen?"
@@ -214,3 +214,9 @@ msgstr "Auf der Empore stehen Tische etwas abseits des Hauptbereichs. Die Sicht 
 
 msgid "What are the seats in the balcony like?"
 msgstr "Wie sind die Plätze auf der Empore?"
+
+msgid "Waiting list signup is closed for this performance."
+msgstr "Für diese Aufführung sind keine Anmeldungen zur Warteliste möglich."
+
+msgid "There are not enough seats available to book for your party."
+msgstr "Für Ihre Gruppe sind derzeit nicht genügend Plätze direkt buchbar."

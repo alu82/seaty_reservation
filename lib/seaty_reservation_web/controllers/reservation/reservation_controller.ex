@@ -45,13 +45,14 @@ defmodule SeatyReservationWeb.ReservationController do
 
   def new(conn, _params) do
     changeset = Reservations.change_reservation(%Reservation{})
-    render(conn, :new, changeset: changeset, events: get_events_for_dropdown())
+    render(conn, :new, changeset: changeset, events: get_public_events_for_dropdown())
   end
 
   def create(conn, %{"intent" => "waitlist", "reservation" => attrs}) do
     message = case Reservations.join_waitlist(attrs) do
       {:ok, _} -> {:info, gettext("You are on the waiting list. Check your email for details.")}
       {:mail_failed, _} -> {:error, gettext("Your entry was saved, but email delivery failed. Please contact the box office.")}
+      {:error, :waitlist_disabled} -> {:error, gettext("Waiting list signup is closed for this performance.")}
       {:error, :available} -> {:info, gettext("Seats are available. Please reserve directly.")}
       {:error, :closed} -> {:error, gettext("The performance or your chosen waiting period has closed.")}
       _ -> {:error, gettext("Check your email and party size. Your party must fit within the performance capacity.")}
@@ -69,6 +70,10 @@ defmodule SeatyReservationWeb.ReservationController do
       {:error, :closed} ->
         conn |> put_flash(:error, gettext("The performance or your chosen waiting period has closed."))
         |> redirect(to: ~p"/reservations/new")
+      {:error, :capacity_waitlist_disabled} ->
+        conn
+        |> put_flash(:error, gettext("There are not enough seats available to book for your party."))
+        |> redirect(to: ~p"/reservations/new")
       {:error, :capacity} ->
         conn |> put_flash(:error, gettext("Too few seats. You can join the waiting list for your whole party."))
         |> redirect(to: ~p"/reservations/new")
@@ -79,7 +84,7 @@ defmodule SeatyReservationWeb.ReservationController do
   defp render_invalid_reservation(conn, changeset) do
     render(conn, :new,
       changeset: %{changeset | action: :insert},
-      events: get_events_for_dropdown()
+      events: get_public_events_for_dropdown()
     )
   end
 
@@ -210,6 +215,18 @@ defmodule SeatyReservationWeb.ReservationController do
       {:ok, _} -> :ok
       {:error, reason} -> Logger.error("Failed to deliver email: #{inspect(reason)}")
     end
+  end
+
+  defp get_public_events_for_dropdown do
+    Enum.map(Events.get_all_future(), fn event ->
+      %{
+        id: event.id,
+        datetime: event.datetime,
+        seats: Reservations.public_availability(event),
+        active: event.active,
+        waitlist_enabled: event.waitlist_enabled
+      }
+    end)
   end
 
   defp get_events_for_dropdown() do

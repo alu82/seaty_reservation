@@ -17,7 +17,8 @@
   <:col :let={event} label="Reserved seats">
     <span class="res_c"><%= get_reservation_count(event.id, @reservations) %></span>
   </:col>
-  <:col :let={event} label="Active"><%= event.active %></:col>
+  <:col :let={event} label="Active"><%= if event.active, do: "Yes", else: "No" %></:col>
+  <:col :let={event} label="Waiting list"><%= if event.waitlist_enabled, do: "Yes", else: "No" %></:col>
   <:action :let={event}>
     <.link href={~p"/reservations/?event_id=#{event}"}>
       Reservations

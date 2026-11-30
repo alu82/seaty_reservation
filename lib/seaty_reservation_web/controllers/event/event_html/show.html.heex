@@ -18,7 +18,8 @@
   <:item title="Code"><%= @event.code %></:item>
   <:item title="Datetime"><%= format_datetime(@event.datetime) %></:item>
   <:item title="Seats"><%= @event.total_seats %></:item>
-  <:item title="Active"><%= @event.active %></:item>
+  <:item title="Active"><%= if @event.active, do: "Yes", else: "No" %></:item>
+  <:item title="Waiting list"><%= if @event.waitlist_enabled, do: "Yes", else: "No" %></:item>
 </.list>
 
 <h3 class="text-xl font-bold mt-20 mb-0">Waiting list</h3>

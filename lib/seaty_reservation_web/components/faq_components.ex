@@ -45,7 +45,7 @@ defmodule SeatyReservationWeb.FaqComponents do
       </:item>
       <:item question={gettext("Kann ich später noch zusätzliche Karten bestellen?")}>
         <%= gettext(
-          "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich für die zusätzlichen Karten auf die Warteliste setzen lassen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
+          "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich bei geöffneter Warteliste für die zusätzlichen Karten eintragen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
         ) %>
       </:item>
       <:item question={gettext("Kann ich meine Reservierung stornieren?")}>
@@ -55,7 +55,7 @@ defmodule SeatyReservationWeb.FaqComponents do
       </:item>
       <:item question={gettext("Was wenn ich mehr Karten benötige als noch verfügbar sind?")}>
         <%= gettext(
-          "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich über das Formular für die gewünschte Anzahl auf die Warteliste setzen lassen."
+          "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich bei geöffneter Warteliste über das Formular für die gewünschte Anzahl eintragen."
         ) %>
       </:item>
       <:item question={gettext("Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehen?")}>

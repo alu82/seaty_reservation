@@ -12,7 +12,13 @@
   <.input field={f[:code]} type="text" label="Code" required />
   <.input field={f[:datetime]} type="datetime-local" label="Datetime" />
   <.input field={f[:total_seats]} type="number" label="Seats" />
-  <.input field={f[:active]} type="checkbox" label="Active" />
+  <.input field={f[:active]} type="select" label="Active" options={[{"Yes", true}, {"No", false}]} />
+  <.input
+    field={f[:waitlist_enabled]}
+    type="select"
+    label="Waiting list"
+    options={[{"Yes", true}, {"No", false}]}
+  />
   <:actions>
     <.button>Save Event</.button>
   </:actions>

@@ -90,6 +90,52 @@ defmodule SeatyReservationWeb.WaitlistControllerTest do
     assert option.(closed) =~ "(0 Plätze verfügbar)"
   end
 
+  test "disabling signup keeps queue priority and staff booking", %{conn: conn} do
+    datetime = ~N[2099-05-02 19:00:00]
+    event = event_fixture(%{datetime: datetime, total_seats: 5})
+    original = reservation_fixture(%{"event_id" => event.id, "seats" => "4"})
+    attrs = %{event_id: event.id, name: "Guest", contact: "party@example.org", seats: 2, notice_minutes: 30}
+
+    assert {:ok, entry} = Reservations.join_waitlist(attrs)
+    assert_email_sent()
+    assert {:ok, event} = SeatyReservation.Events.update_event(event, %{waitlist_enabled: false})
+    assert {:ok, _} = Reservations.update_reservation(original, %{seats: 2})
+
+    page = conn |> get(~p"/reservations/new") |> html_response(200) |> Floki.parse_document!()
+    option = Floki.find(page, ~s(#event-select option[value="#{event.id}"]))
+    assert Floki.text(option) == "02.05.2099 19:00 (0 Plätze verfügbar)"
+    [data] = Floki.attribute(page, "#event-select", "data-availability")
+    assert Jason.decode!(data)[to_string(event.id)] == %{
+             "active" => true,
+             "seats" => 0,
+             "waitlist_enabled" => false
+           }
+
+    signup = post(conn, ~p"/reservations", intent: "waitlist", reservation: attrs)
+    assert Phoenix.Flash.get(signup.assigns.flash, :error) =~ "keine Anmeldungen zur Warteliste"
+    assert [%{id: id}] = Reservations.waiting_list(event.id)
+    assert id == entry.id
+    refute_email_sent()
+
+    direct = post(conn, ~p"/reservations", reservation: %{attrs | seats: 1})
+    assert Phoenix.Flash.get(direct.assigns.flash, :error) =~ "nicht genügend Plätze direkt buchbar"
+    refute_email_sent()
+
+    staff = editor_conn(conn)
+    path = ~p"/events/#{event}/waiting-list/#{entry.id}/promote"
+    assert redirected_to(post(staff, path)) == ~p"/events/#{event}"
+    assert_email_sent()
+    assert Reservations.waiting_list(event.id) == []
+
+    direct = post(conn, ~p"/reservations", reservation: %{attrs | seats: 1})
+    assert redirected_to(direct) =~ "?token="
+    assert_email_sent()
+
+    assert {:ok, _} = SeatyReservation.Events.update_event(event, %{waitlist_enabled: true})
+    assert {:ok, _} = Reservations.join_waitlist(attrs)
+    assert_email_sent()
+  end
+
   test "the guest must explicitly select a waiting list deadline", %{conn: conn} do
     event = event_fixture(%{datetime: ~N[2099-05-02 19:00:00], total_seats: 5})
     reservation_fixture(%{"event_id" => event.id, "seats" => "5"})

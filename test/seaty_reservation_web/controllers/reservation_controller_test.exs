@@ -143,7 +143,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
 
   test "explains the waiting list and gives a guest example in both languages", %{conn: conn} do
     german = html_response(get(conn, ~p"/reservations/new"), 200)
-    assert german =~ "über das Formular für die gewünschte Anzahl auf die Warteliste"
+    assert german =~ "bei geöffneter Warteliste über das Formular für die gewünschte Anzahl eintragen"
     assert german =~ "Ihre bestehende Reservierungsnummer im Kommentarfeld"
     assert german =~ "wähle „Bis 2 Tage vor der Aufführung“"
     assert german =~ "bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren"

@@ -8,6 +8,8 @@ Guests join through the reservation form when their full party cannot book direc
 
 On the event detail page, **Waiting list** shows entries in arrival order with the guest's comments, cutoff, and balcony preference. Editors and admins can choose **Create reservation** for any party that fits the seats currently available. This sends the reservation confirmation and saves any balcony consent as an internal note for staff when assigning seats. Use **Remove** when a guest asks to withdraw.
 
+In event settings, **Waiting list** is enabled by default. Set it to **No** to close new signups for that performance. Staff can keep working through existing entries.
+
 While the list has an active entry, available seats go through staff booking. Once all entries have been booked, removed, or expired, guests can book any remaining seats directly while online reservations are open.
 
 ## Seating groups and allocations

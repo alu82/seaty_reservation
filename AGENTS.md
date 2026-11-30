@@ -125,7 +125,7 @@ reserved + requested <= total_seats
 ### Waiting Lists
 
 - An entry belongs to one performance and covers the guest's full requested party. Multiple entries may share an email address for the same performance.
-- Guests can join an active performance's list when their request exceeds public availability. Any active waiting-list entry makes public availability zero until the list clears. Both signup and direct booking recheck availability in the Reservations context.
+- Each event has a `waitlist_enabled` flag that defaults to true and controls new signups. Guests can join an active performance's list when signups are enabled and their request exceeds public availability. Any active waiting-list entry makes public availability zero until the list clears. Both signup and direct booking recheck availability in the Reservations context.
 - The guest selects a cutoff relative to the performance's local start time. Expired entries are excluded immediately and cleaned up when a new signup succeeds for the same performance.
 - Staff see entries in arrival order and may book any active entry that fits. Creating the reservation and consuming the entry happen in one transaction. The confirmation email is sent after commit.
 - Guests email the box office to withdraw. Staff use reservation update permission to book a waiting party and reservation delete permission to remove an entry. Balcony consent defaults to false. A positive selection carries into the reservation's internal comment for staff to use when assigning seats.

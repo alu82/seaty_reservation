@@ -16,10 +16,4 @@ defmodule SeatyReservationWeb.Commons do
   def format_datetime(dt) do
     Calendar.strftime(dt, "%d.%m.%Y %H:%M")
   end
-
-  def filter_active_events(events) do
-    events
-    |> Enum.filter(fn {_dt, _seats, active, _id} -> active end)
-    |> Enum.map(fn {_dt, _seats, _active, id} -> id end)
-  end
 end

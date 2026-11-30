@@ -188,14 +188,14 @@ msgstr "Waiting list"
 msgid "Kann ich später noch zusätzliche Karten bestellen?"
 msgstr "Can I book additional tickets later?"
 
-msgid "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich für die zusätzlichen Karten auf die Warteliste setzen lassen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
-msgstr "If enough seats are available to book directly, you can book additional tickets separately. If there are too few, you can join the waiting list for the extra tickets. In both cases, enter your existing reservation number in the comment field. We will do our best to seat you together."
+msgid "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich bei geöffneter Warteliste für die zusätzlichen Karten eintragen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
+msgstr "If enough seats are available to book directly, you can book additional tickets separately. If there are too few, you can join the waiting list for the extra tickets when signups are open. In both cases, enter your existing reservation number in the comment field. We will do our best to seat you together."
 
 msgid "Was wenn ich mehr Karten benötige als noch verfügbar sind?"
 msgstr "What if I need more tickets than are available?"
 
-msgid "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich über das Formular für die gewünschte Anzahl auf die Warteliste setzen lassen."
-msgstr "If there are too few seats available to book directly for your group, use the form to join the waiting list for the number of tickets you need."
+msgid "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich bei geöffneter Warteliste über das Formular für die gewünschte Anzahl eintragen."
+msgstr "If there are too few seats available to book directly for your group, use the form to join the waiting list for the number of tickets you need when signups are open."
 
 msgid "Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehen?"
 msgstr "How long does my waiting-list entry stay active, and how can I withdraw it?"
@@ -214,3 +214,9 @@ msgstr "The balcony has tables and is separate from the main seating area. The v
 
 msgid "What are the seats in the balcony like?"
 msgstr "What are the seats in the balcony like?"
+
+msgid "Waiting list signup is closed for this performance."
+msgstr "Waiting list signup is closed for this performance."
+
+msgid "There are not enough seats available to book for your party."
+msgstr "There are not enough seats available to book for your party."

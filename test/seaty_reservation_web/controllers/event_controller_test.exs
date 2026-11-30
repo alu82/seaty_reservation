@@ -9,12 +9,28 @@ defmodule SeatyReservationWeb.EventControllerTest do
 
   describe "index" do
     test "lists all events", %{conn: conn} do
+      event_fixture(%{code: "ON"})
+      event_fixture(%{code: "OFF", waitlist_enabled: false})
+
       conn =
         conn
         |> editor_conn()
         |> get(~p"/events")
 
-      assert html_response(conn, 200) =~ "Listing Events"
+      page = html_response(conn, 200)
+      assert page =~ "Listing Events"
+
+      document = Floki.parse_document!(page)
+      headers = Enum.map(Floki.find(document, "thead th"), &(&1 |> Floki.text() |> String.trim()))
+
+      statuses =
+        for row <- Floki.find(document, "#events tr"), into: %{} do
+          cells = Enum.map(Floki.find(row, "td"), &(&1 |> Floki.text() |> String.trim()))
+          columns = Map.new(Enum.zip(headers, cells))
+          {columns["Code"], columns["Waiting list"]}
+        end
+
+      assert statuses == %{"ON" => "Yes", "OFF" => "No"}
     end
   end
 
@@ -27,6 +43,42 @@ defmodule SeatyReservationWeb.EventControllerTest do
 
       assert html_response(conn, 200) =~ "New Event"
     end
+  end
+
+  test "staff can switch waiting list signup off and on for one event", %{conn: conn} do
+    event = event_fixture()
+    other_event = event_fixture()
+    staff = editor_conn(conn)
+
+    edit_page = html_response(get(staff, ~p"/events/#{event}/edit"), 200)
+    document = Floki.parse_document!(edit_page)
+    for field <- ["active", "waitlist_enabled"] do
+      options = Floki.find(document, "#event_#{field} option")
+      assert Enum.map(options, &Floki.text/1) == ["Yes", "No"]
+      assert Floki.text(Floki.find(options, "option[selected]")) == "Yes"
+    end
+    label = document |> Floki.find("label[for=event_waitlist_enabled]") |> Floki.text()
+    assert String.trim(label) == "Waiting list"
+
+    assert redirected_to(patch(staff, ~p"/events/#{event}", event: %{waitlist_enabled: "false"})) ==
+             ~p"/events/#{event}"
+    refute SeatyReservation.Events.get_event!(event.id).waitlist_enabled
+    assert SeatyReservation.Events.get_event!(other_event.id).waitlist_enabled
+
+    details = get(staff, ~p"/events/#{event}") |> html_response(200) |> Floki.parse_document!()
+    statuses =
+      for item <- Floki.find(details, "dl > div"), into: %{} do
+        label = item |> Floki.find("dt") |> Floki.text() |> String.trim()
+        value = item |> Floki.find("dd") |> Floki.text() |> String.trim()
+        {label, value}
+      end
+
+    assert statuses["Active"] == "Yes"
+    assert statuses["Waiting list"] == "No"
+
+    assert redirected_to(patch(staff, ~p"/events/#{event}", event: %{waitlist_enabled: "true"})) ==
+             ~p"/events/#{event}"
+    assert SeatyReservation.Events.get_event!(event.id).waitlist_enabled
   end
 
   describe "create event" do

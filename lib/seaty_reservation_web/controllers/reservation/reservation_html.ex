@@ -60,15 +60,16 @@ defmodule SeatyReservationWeb.ReservationHTML do
   def reservation_form(assigns)
 
   defp public_event_options(events) do
-    Enum.map(events, fn {datetime, seats, active, id} ->
+    Enum.map(events, fn event ->
       availability =
-        if active && seats <= 0 && SeatyReservation.Reservations.waitlist_signup_open?(datetime) do
+        if event.active && event.waitlist_enabled && event.seats <= 0 &&
+             SeatyReservation.Reservations.waitlist_signup_open?(event.datetime) do
           gettext("Waitlist")
         else
-          "#{seats} #{gettext("Plätze verfügbar")}"
+          "#{event.seats} #{gettext("Plätze verfügbar")}"
         end
 
-      {"#{format_datetime(datetime)} (#{availability})", id}
+      {"#{format_datetime(event.datetime)} (#{availability})", event.id}
     end)
   end
 

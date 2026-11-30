@@ -50,7 +50,11 @@ defmodule SeatyReservation.Reservations do
       unless cs.valid?, do: Repo.rollback(cs)
       event = Repo.get(Event, cs.changes.event_id)
       unless event && event.active, do: Repo.rollback(:closed)
-      if cs.changes.seats > public_availability(event), do: Repo.rollback(:capacity)
+      if cs.changes.seats > public_availability(event) do
+        reason = if event.waitlist_enabled, do: :capacity, else: :capacity_waitlist_disabled
+        Repo.rollback(reason)
+      end
+
       case create_reservation(cs.changes) do
         {:ok, reservation} -> {reservation, event}
         {:error, error} -> Repo.rollback(error)
@@ -64,6 +68,7 @@ defmodule SeatyReservation.Reservations do
       unless cs.valid?, do: Repo.rollback(:invalid)
       event = Repo.get(Event, cs.changes.event_id)
       unless event && event.active, do: Repo.rollback(:closed)
+      unless event.waitlist_enabled, do: Repo.rollback(:waitlist_disabled)
       expires = waitlist_deadline(event.datetime, Ecto.Changeset.get_field(cs, :notice_minutes))
       now = waitlist_now()
       unless NaiveDateTime.after?(expires, now), do: Repo.rollback(:closed)
