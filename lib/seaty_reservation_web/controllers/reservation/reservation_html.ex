@@ -26,12 +26,12 @@ defmodule SeatyReservationWeb.ReservationHTML do
   defp field_text(value) when value in [nil, ""], do: "—"
   defp field_text(value), do: value
 
-  defp event_filter_class(active) do
+  defp reservation_control_class(active) do
     [
-      "rounded-md border px-3 py-1.5 text-sm font-semibold",
+      "inline-flex min-h-10 items-center rounded-lg border px-3 py-1.5 text-sm font-semibold leading-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900",
       if(active,
-        do: "border-zinc-900 bg-zinc-900 text-white",
-        else: "border-zinc-200 text-zinc-700 hover:bg-zinc-100"
+        do: "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-700",
+        else: "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
       )
     ]
   end
@@ -42,7 +42,7 @@ defmodule SeatyReservationWeb.ReservationHTML do
   defp reservation_field(assigns) do
     ~H"""
     <div class="min-w-0">
-      <dt class="text-xs text-zinc-500"><%= @label %></dt>
+      <dt class="mb-1 text-xs font-medium text-zinc-600"><%= @label %></dt>
       <dd class="[overflow-wrap:anywhere]"><%= render_slot(@inner_block) %></dd>
     </div>
     """

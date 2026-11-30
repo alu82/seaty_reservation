@@ -35,12 +35,15 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     reservation_fixture(%{"event_id" => first_event.id, "name" => "Other", "comment" => "Near the door"})
     reservation_fixture(%{"event_id" => other_event.id, "name" => "Match", "comment" => "Near the stage"})
     reservation_fixture(%{"event_id" => first_event.id, "name" => "Match", "comment" => ""})
+    cancelled = reservation_fixture(%{"event_id" => first_event.id, "name" => "Cancelled guest", "comment" => "Near the stage"})
+    assert {:ok, _} = Reservations.update_reservation(cancelled, %{seats: 0})
 
     params = %{event_id: first_event.id, q: "Match", todo: "1"}
     reader = reader_conn(conn)
     reader_doc = get(reader, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
     assert [card] = Floki.find(reader_doc, "#reservations > li")
     assert Floki.find(card, "footer") == []
+    assert card |> Floki.find("header > span") |> Floki.text() == "To do"
     assert Floki.text(reader_doc) =~ "To do (2)"
     assert Floki.attribute(reader_doc, "button[name=todo]", "aria-pressed") == ["true"]
 
@@ -68,6 +71,15 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
 
     assert Floki.text(editor_doc) =~ "Reopen"
     assert Floki.text(editor_doc) =~ "Flag"
+
+    cancelled_doc =
+      get(editor, ~p"/reservations?#{%{q: cancelled.code}}")
+      |> html_response(200)
+      |> Floki.parse_document!()
+
+    assert [card] = Floki.find(cancelled_doc, "#reservations > li")
+    assert card |> Floki.find("header > span") |> Floki.text() == "Cancelled"
+    assert Floki.find(card, "button[name=status]") == []
   end
 
   test "regular edits stay open and saving with completion is atomic", %{conn: conn} do

@@ -409,7 +409,6 @@ defmodule SeatyReservation.Reservations do
     |> with_group_number()
     |> Repo.all()
     |> search_reservations(search)
-    |> Repo.preload(:event)
   end
 
   def list_reservations_for_overview(event_id, search, todo_only) do

@@ -1,8 +1,11 @@
-<.header>
+<.header class="flex-wrap !gap-3">
   Listing Reservations
   <:actions>
-    <.link href={~p"/reservations/new"}>
-      <.button>New Reservation</.button>
+    <.link
+      href={~p"/reservations/new"}
+      class="inline-flex items-center rounded-lg bg-zinc-900 px-3 py-2 text-sm font-semibold leading-6 text-white hover:bg-zinc-700 active:text-white/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+    >
+      New Reservation
     </.link>
   </:actions>
 </.header>
@@ -11,7 +14,7 @@
   <.link
     href={reservation_filter_path(nil, @search, @todo_only)}
     aria-current={if is_nil(@event), do: "page"}
-    class={event_filter_class(is_nil(@event))}
+    class={reservation_control_class(is_nil(@event))}
   >
     All events
   </.link>
@@ -19,28 +22,28 @@
     :for={event <- @events}
     href={reservation_filter_path(event, @search, @todo_only)}
     aria-current={if @event && @event.id == event.id, do: "page"}
-    class={event_filter_class(@event && @event.id == event.id)}
+    class={reservation_control_class(@event && @event.id == event.id)}
   >
     <%= event.code %> · <%= format_datetime(event.datetime) %>
   </.link>
 </nav>
 
-<form action={~p"/reservations"} method="get" aria-label="Filter reservations by to-do status" class="mt-4">
-  <input :if={@event} type="hidden" name="event_id" value={@event.id} />
-  <input :if={@search != ""} type="hidden" name="q" value={@search} />
-  <button
-    type="submit"
-    name="todo"
-    value={if @todo_only, do: "0", else: "1"}
-    aria-pressed={to_string(@todo_only)}
-    class={event_filter_class(@todo_only)}
-  >
-    <.icon name="hero-clock" class="mr-1 h-4 w-4" />To do (<%= @todo_count %>)
-  </button>
-</form>
+<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+  <form action={~p"/reservations"} method="get" aria-label="Filter reservations by to-do status">
+    <input :if={@event} type="hidden" name="event_id" value={@event.id} />
+    <input :if={@search != ""} type="hidden" name="q" value={@search} />
+    <button
+      type="submit"
+      name="todo"
+      value={if @todo_only, do: "0", else: "1"}
+      aria-pressed={to_string(@todo_only)}
+      class={reservation_control_class(@todo_only)}
+    >
+      <.icon name="hero-clock" class="mr-1 h-4 w-4" />To do (<%= @todo_count %>)
+    </button>
+  </form>
 
-<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-  <form action={~p"/reservations"} method="get" aria-label="Search reservations" class="flex w-full gap-2 sm:max-w-lg">
+  <form action={~p"/reservations"} method="get" aria-label="Search reservations" class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:max-w-lg sm:flex-1">
     <input :if={@event} type="hidden" name="event_id" value={@event.id} />
     <input :if={@todo_only} type="hidden" name="todo" value="1" />
     <label for="reservation-search" class="sr-only">Search reservations</label>
@@ -50,49 +53,71 @@
       type="search"
       value={@search}
       placeholder="Search reservations"
-      class="min-w-0 flex-1 rounded-lg border-zinc-300 text-sm"
+      class="min-h-10 min-w-0 flex-1 rounded-lg border-zinc-300 text-sm focus:border-zinc-500 focus:ring-zinc-500"
     />
-    <.button type="submit">Search</.button>
-    <.link :if={@search != ""} href={reservation_filter_path(@event, "", @todo_only)} class="self-center text-sm underline">Clear</.link>
+    <.button type="submit" class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900">Search</.button>
+    <.link :if={@search != ""} href={reservation_filter_path(@event, "", @todo_only)} class="inline-flex min-h-10 items-center rounded-sm text-sm text-zinc-700 underline underline-offset-2 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Clear</.link>
   </form>
-  <.link href={~p"/reservations_csv"} class="text-sm font-semibold underline">Download CSV</.link>
+  <% result_count = length(@reservations) %>
+  <p id="reservation-result-count" class="ml-auto text-sm tabular-nums text-zinc-600">
+    <%= result_count %> <%= if result_count == 1, do: "reservation", else: "reservations" %> shown
+  </p>
+  <.link href={~p"/reservations_csv"} class="inline-flex min-h-10 items-center rounded-sm text-sm text-zinc-700 underline underline-offset-2 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Export all reservations</.link>
 </div>
 
 <% can_edit = can_edit_reservation?(@current_user) %>
 <% list_params = Map.put(reservation_filter_params(@event, @search, @todo_only), :from_list, "1") %>
-<ul id="reservations" role="list" class="mt-6 space-y-3 text-sm text-zinc-800">
-  <li :for={reservation <- @reservations} class="rounded-lg border border-zinc-200 p-4">
-    <dl class="flex flex-wrap items-start gap-x-6 gap-y-2">
-      <.reservation_field label="Prio"><%= reservation.prio %></.reservation_field>
-      <.reservation_field label="Reservation Number">
-        <.link href={~p"/reservations/#{reservation}?token=#{reservation.token}"} class="underline">
-          <%= reservation.code %>
-        </.link>
-      </.reservation_field>
-      <.reservation_field label="Created on"><%= format_datetime(reservation.inserted_at) %></.reservation_field>
-      <.reservation_field :if={is_nil(@event) && reservation.event} label="Event">
-        <%= reservation.event.code %> · <%= format_datetime(reservation.event.datetime) %>
-      </.reservation_field>
-    </dl>
+<ul id="reservations" role="list" class="mt-4 space-y-3 text-sm text-zinc-800">
+  <li
+    :for={reservation <- @reservations}
+    class={[
+      "rounded-lg border border-zinc-200 p-3 sm:p-4",
+      if(reservation.seats == 0, do: "bg-zinc-100", else: "bg-[#f5faf9]")
+    ]}
+  >
+    <div class="lg:grid lg:grid-cols-[max-content_fit-content(14rem)_fit-content(24rem)_max-content_fit-content(10rem)_minmax(max-content,1fr)] lg:gap-x-6 lg:gap-y-3">
+      <header class="flex flex-wrap items-start justify-between gap-2 lg:col-span-full lg:grid lg:[grid-template-columns:subgrid] lg:gap-x-6">
+        <dl class="flex min-w-0 flex-wrap items-start gap-x-6 gap-y-2 lg:col-span-3 lg:grid lg:[grid-template-columns:subgrid]">
+          <.reservation_field label="Prio">
+            <span class="font-semibold tabular-nums"><%= reservation.prio %></span>
+          </.reservation_field>
+          <.reservation_field label="Reservation Number">
+            <.link href={~p"/reservations/#{reservation}?token=#{reservation.token}"} class="rounded-sm font-bold text-zinc-900 underline underline-offset-2 hover:text-zinc-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+              <%= reservation.code %>
+            </.link>
+          </.reservation_field>
+          <.reservation_field label="Created on"><span class="tabular-nums"><%= format_datetime(reservation.inserted_at) %></span></.reservation_field>
+        </dl>
+        <span :if={reservation.seats == 0} class="rounded bg-zinc-200 px-2 py-1 text-xs font-semibold text-zinc-700 lg:col-start-6 lg:justify-self-end">Cancelled</span>
+        <span :if={reservation.seats > 0 && reservation.follow_up_status == :open} class="rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900 lg:col-start-6 lg:justify-self-end">To do</span>
+      </header>
 
-    <dl class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-      <.reservation_field label="Seats"><%= reservation.seats %></.reservation_field>
-      <.reservation_field label="Name"><%= reservation.name %></.reservation_field>
-      <.reservation_field label="E-Mail"><%= reservation.contact %></.reservation_field>
-      <.reservation_field label="Group">
-        <.link
-          :if={reservation.reservation_group_id}
-          href={~p"/events/#{reservation.event_id}/reservation_groups/#{reservation.reservation_group_id}"}
-          class="underline"
-        ><%= reservation.group %></.link>
-        <span :if={!reservation.reservation_group_id}>—</span>
-      </.reservation_field>
-      <.reservation_field label="Preferred row"><%= field_text(reservation.preferred_row) %></.reservation_field>
-    </dl>
+      <dl class="mt-3 flex min-w-0 flex-wrap items-start gap-x-6 gap-y-2 lg:col-span-5 lg:mt-0 lg:grid lg:[grid-template-columns:subgrid]">
+        <.reservation_field label="Seats"><span class="font-semibold tabular-nums"><%= reservation.seats %></span></.reservation_field>
+        <.reservation_field label="Name"><span class="font-semibold"><%= reservation.name %></span></.reservation_field>
+        <.reservation_field label="E-Mail"><%= reservation.contact %></.reservation_field>
+        <.reservation_field label="Group">
+          <.link
+            :if={reservation.reservation_group_id}
+            href={~p"/events/#{reservation.event_id}/reservation_groups/#{reservation.reservation_group_id}"}
+            class="rounded-sm text-zinc-700 underline underline-offset-2 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          ><%= reservation.group %></.link>
+          <span :if={!reservation.reservation_group_id}>—</span>
+        </.reservation_field>
+        <.reservation_field label="Preferred row"><%= field_text(reservation.preferred_row) %></.reservation_field>
+      </dl>
+    </div>
 
     <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
-      <.reservation_field label="Comment"><span class="whitespace-pre-wrap"><%= field_text(reservation.comment) %></span></.reservation_field>
-      <.reservation_field label="Internal Comment"><span class="whitespace-pre-wrap"><%= field_text(reservation.internal_comment) %></span></.reservation_field>
+      <.reservation_field
+        :for={{label, comment} <- [{"Comment", reservation.comment}, {"Internal Comment", reservation.internal_comment}]}
+        label={label}
+      >
+        <span class={[
+          "whitespace-pre-wrap",
+          comment && String.trim(comment) != "" && "block rounded bg-white px-2 py-1"
+        ]}><%= field_text(comment) %></span>
+      </.reservation_field>
     </dl>
 
     <footer
@@ -110,11 +135,11 @@
             type="submit"
             name="status"
             value={status}
-            class="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100"
+            class={reservation_control_class(false)}
           ><%= label %></button>
         </.form>
       <% end %>
-      <.link href={~p"/reservations/#{reservation}/edit?#{list_params}"} class="underline">Edit</.link>
+      <.link href={~p"/reservations/#{reservation}/edit?#{list_params}"} class="inline-flex min-h-10 items-center rounded-sm px-1 text-zinc-700 underline underline-offset-2 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Edit</.link>
     </footer>
   </li>
 </ul>

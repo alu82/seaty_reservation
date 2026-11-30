@@ -74,15 +74,15 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
 
         assert [row] = Floki.find(doc, "#reservations > li")
         assert Floki.text(row) =~ "Anna Müller"
-        assert Floki.text(row) =~ "MAT · 10.09.2023 21:17"
+        assert Floki.text(row) =~ booking.code
         assert Floki.text(row) =~ "Please seat us near Berger."
-        assert Enum.map(Floki.find(row, "dl:first-child dt"), &Floki.text/1) ==
-                 ["Prio", "Reservation Number", "Created on", "Event"]
+        assert Enum.map(Floki.find(row, "header dl dt"), &Floki.text/1) ==
+                 ["Prio", "Reservation Number", "Created on"]
 
-        assert Enum.map(Floki.find(row, "dl:nth-child(2) dt"), &Floki.text/1) ==
+        assert Enum.map(Floki.find(row, "div > dl dt"), &Floki.text/1) ==
                  ["Seats", "Name", "E-Mail", "Group", "Preferred row"]
 
-        assert Enum.map(Floki.find(row, "dl:nth-child(3) dt"), &Floki.text/1) == ["Comment", "Internal Comment"]
+        assert Enum.map(Floki.find(row, "li > dl dt"), &Floki.text/1) == ["Comment", "Internal Comment"]
         assert Floki.text(row) =~ "Confirmed by phone.\nUse the side entrance."
         assert Floki.text(row) =~ "Preferred row"
         assert Floki.text(row) =~ "anna@example.org"
@@ -98,11 +98,15 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       filtered = get(editor, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
       assert [row] = Floki.find(filtered, "#reservations > li")
       assert Floki.text(row) =~ "Ben"
-      refute Floki.text(row) =~ "EVE ·"
+      assert Enum.map(Floki.find(row, "header dl dt"), &Floki.text/1) ==
+               ["Prio", "Reservation Number", "Created on"]
+
+      assert Floki.text(Floki.find(all, "#reservation-result-count")) |> String.trim() == "2 reservations shown"
+      assert Floki.text(Floki.find(filtered, "#reservation-result-count")) |> String.trim() == "1 reservation shown"
       assert Floki.attribute(filtered, "form[aria-label='Search reservations'] input[name=event_id]", "value") == [to_string(second.id)]
       assert Floki.attribute(filtered, "#reservation-search", "value") == ["Berger"]
       assert Floki.attribute(filtered, "nav a[aria-current=page]", "href") == [~p"/reservations?#{params}"]
-      assert Floki.text(Floki.find(filtered, "a[href='/reservations_csv']")) == "Download CSV"
+      assert Floki.text(Floki.find(filtered, "a[href='/reservations_csv']")) == "Export all reservations"
       assert get(editor, ~p"/reservations?q=no-match") |> html_response(200) =~ "No reservations match your search."
     end
 
