@@ -39,6 +39,16 @@ liveSocket.connect()
 // >> liveSocket.disableLatencySim()
 window.liveSocket = liveSocket
 
+for (const tabs of document.querySelectorAll("[data-resource-tabs]")) {
+  const active = tabs.querySelector('[aria-current="page"]')
+  if (!active) continue
+
+  const bar = tabs.getBoundingClientRect()
+  const tab = active.getBoundingClientRect()
+  if (tab.left < bar.left) tabs.scrollLeft += tab.left - bar.left
+  if (tab.right > bar.right) tabs.scrollLeft += tab.right - bar.right
+}
+
 document.addEventListener("click", (event) => {
   const control = event.target.closest("button[data-reservation-details]")
   if (!control) return

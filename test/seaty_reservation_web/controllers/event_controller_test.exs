@@ -36,6 +36,29 @@ defmodule SeatyReservationWeb.EventControllerTest do
 
       assert %{"ON" => {"Yes", "5"}, "OFF" => {"No", "0"}} = event_details
     end
+
+    test "production tabs scope the listing on the existing staff route", %{conn: conn} do
+      {:ok, production} = SeatyReservation.Productions.create_production(%{name: "The selected play"})
+      shown = event_fixture(%{production_id: production.id})
+      hidden = event_fixture()
+      scope = ~p"/events?production_id=#{production}"
+
+      assert redirected_to(get(conn, scope)) == "/users/log_in"
+
+      reader = reader_conn(conn)
+      page = get(reader, scope) |> html_response(200) |> Floki.parse_document!()
+      tabs = Floki.find(page, "main nav[aria-label='Filter events by production']")
+      assert Floki.attribute(tabs, "a[aria-current=page]", "href") == [scope]
+      assert tabs |> Floki.find("a[aria-current=page]") |> Floki.text() |> String.trim() == production.name
+      assert tabs |> Floki.find("a[href='/events']") |> Floki.text() |> String.trim() == "All productions"
+      assert Floki.attribute(page, "#events tr td:first-child a", "href") == [~p"/events/#{shown}"]
+      assert Floki.find(page, "a[href='/events/new']") == []
+
+      all = get(reader, ~p"/events") |> html_response(200) |> Floki.parse_document!()
+      assert Floki.attribute(all, "main nav a[aria-current=page]", "href") == [~p"/events"]
+      assert Floki.attribute(all, "#events tr td:first-child a", "href") |> Enum.sort() ==
+               Enum.sort([~p"/events/#{shown}", ~p"/events/#{hidden}"])
+    end
   end
 
   describe "new event" do

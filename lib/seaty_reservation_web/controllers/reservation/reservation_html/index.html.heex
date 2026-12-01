@@ -10,25 +10,40 @@
   </:actions>
 </.page_header>
 
-<nav aria-label="Filter reservations by event" class="flex flex-wrap gap-2">
-  <.link
+<.resource_tabs label="Filter reservations by event">
+  <:item
     href={reservation_filter_path(nil, @search, @todo_only)}
-    aria-current={if is_nil(@event), do: "page"}
-    class={button_classes(:filter)}
+    current={is_nil(@event)}
   >
     All events
-  </.link>
-  <.link
-    :for={event <- @events}
+  </:item>
+  <:item
+    :for={{event, label, subtitle} <- event_tab_labels(@events)}
     href={reservation_filter_path(event, @search, @todo_only)}
-    aria-current={if @event && @event.id == event.id, do: "page"}
-    class={button_classes(:filter)}
+    current={@event != nil && @event.id == event.id}
+    subtitle={subtitle}
   >
-    <%= event.code %> · <%= format_datetime(event.datetime) %>
-  </.link>
-</nav>
+    <%= label %>
+  </:item>
+</.resource_tabs>
 
-<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-surface-muted p-3">
+<% result_count = length(@reservations) %>
+<.listing_toolbar result_id="reservation-result-count">
+  <:search>
+    <form action={~p"/reservations"} method="get" aria-label="Search reservations" class="flex items-center gap-2">
+      <input :if={@event} type="hidden" name="event_id" value={@event.id} />
+      <input :if={@todo_only} type="hidden" name="todo" value="1" />
+      <.search_input
+        id="reservation-search"
+        name="q"
+        label="Search reservations"
+        value={@search}
+        clear_href={reservation_filter_path(@event, "", @todo_only)}
+      />
+      <.button type="submit" variant={:secondary}>Search</.button>
+    </form>
+  </:search>
+
   <form action={~p"/reservations"} method="get" aria-label="Filter reservations by to-do status">
     <input :if={@event} type="hidden" name="event_id" value={@event.id} />
     <input :if={@search != ""} type="hidden" name="q" value={@search} />
@@ -44,57 +59,34 @@
     </.button>
   </form>
 
-  <form action={~p"/reservations"} method="get" aria-label="Search reservations" class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:max-w-lg sm:flex-1">
-    <input :if={@event} type="hidden" name="event_id" value={@event.id} />
-    <input :if={@todo_only} type="hidden" name="todo" value="1" />
-    <label for="reservation-search" class="sr-only">Search reservations</label>
-    <div class="relative min-w-0 flex-1">
-      <.icon name="hero-magnifying-glass" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-      <input
-        id="reservation-search"
-        name="q"
-        type="search"
-        value={@search}
-        placeholder="Search reservations"
-        class="min-h-control w-full rounded-md border-border-strong bg-surface py-1.5 pl-9 text-text placeholder:text-text-muted focus:border-interactive focus:ring-0 focus-visible:outline-interactive sm:text-sm [@media(pointer:coarse)]:min-h-control-touch"
-      />
-    </div>
-    <.button type="submit" variant={:secondary}>Search</.button>
-    <.link
-      :if={@search != ""}
-      href={reservation_filter_path(@event, "", @todo_only)}
-      class={button_classes(:tertiary, :icon)}
-      aria-label="Clear search"
-      title="Clear search"
-    >
-      <.icon name="hero-x-mark" class="h-5 w-5" />
-    </.link>
-  </form>
-  <% result_count = length(@reservations) %>
-  <div :if={result_count > 0} role="group" aria-label="Reservation details view" class="flex flex-wrap gap-2">
+  <div :if={result_count > 0} role="group" aria-label="Reservation details view" class="flex gap-1">
     <.button
       type="button"
       variant={:tertiary}
-      size={:compact}
+      size={:icon}
       aria-controls="reservations"
+      aria-label="Expand all"
+      title="Expand all"
       data-reservation-details="open"
     >
-      Expand all
+      <.icon name="hero-chevron-double-down" class="h-5 w-5" />
     </.button>
     <.button
       type="button"
       variant={:tertiary}
-      size={:compact}
+      size={:icon}
       aria-controls="reservations"
+      aria-label="Collapse all"
+      title="Collapse all"
       data-reservation-details="closed"
     >
-      Collapse all
+      <.icon name="hero-chevron-double-up" class="h-5 w-5" />
     </.button>
   </div>
-  <p id="reservation-result-count" class="ml-auto text-sm tabular-nums text-zinc-600">
+  <:results>
     <%= result_count %> <%= if result_count == 1, do: "reservation", else: "reservations" %> shown
-  </p>
-</div>
+  </:results>
+</.listing_toolbar>
 
 <% can_edit = can_edit_reservation?(@current_user) %>
 <% list_params = Map.put(reservation_filter_params(@event, @search, @todo_only), :from_list, "1") %>

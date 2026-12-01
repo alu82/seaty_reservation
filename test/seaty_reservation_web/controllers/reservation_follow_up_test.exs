@@ -51,7 +51,7 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
       Floki.find(reader_doc, "nav[aria-label], form[aria-label]")
       |> Floki.attribute("aria-label")
 
-    assert controls == ["Filter reservations by event", "Filter reservations by to-do status", "Search reservations"]
+    assert controls == ["Filter reservations by event", "Search reservations", "Filter reservations by to-do status"]
 
     refute Floki.text(card) =~ "Mark done"
     assert redirected_to(patch(reader, ~p"/reservations/#{match}/follow_up", status: "done")) == "/"

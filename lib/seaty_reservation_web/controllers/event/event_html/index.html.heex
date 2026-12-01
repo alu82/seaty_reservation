@@ -9,6 +9,17 @@
   </:actions>
 </.page_header>
 
+<.resource_tabs label="Filter events by production">
+  <:item href={~p"/events"} current={is_nil(@production)}>All productions</:item>
+  <:item
+    :for={production <- @productions}
+    href={~p"/events?production_id=#{production}"}
+    current={@production == production}
+  >
+    <%= production.name %>
+  </:item>
+</.resource_tabs>
+
 <.table id="events" rows={@events} row_click={&JS.navigate(~p"/events/#{&1}")}>
   <:col :let={event} label="Datetime">
     <.link navigate={~p"/events/#{event}"} class={link_classes(:entity)}>

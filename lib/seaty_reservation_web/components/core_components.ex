@@ -560,6 +560,99 @@ defmodule SeatyReservationWeb.CoreComponents do
     """
   end
 
+  @doc "Renders a horizontally scrollable set of links for selecting a parent resource."
+  attr :label, :string, required: true
+
+  slot :item, required: true do
+    attr :href, :string, required: true
+    attr :current, :boolean, required: true
+    attr :subtitle, :string
+  end
+
+  def resource_tabs(assigns) do
+    ~H"""
+    <nav
+      aria-label={@label}
+      data-resource-tabs
+      class="mb-4 flex gap-2 overflow-x-auto border-b border-border pb-1"
+    >
+      <.link
+        :for={item <- @item}
+        href={item.href}
+        aria-current={if item.current, do: "page"}
+        class={[
+          "flex min-h-control-touch max-w-full shrink-0 flex-col justify-center break-words border-b-2 border-transparent px-3 py-2 text-sm text-text-secondary",
+          "hover:bg-surface-hover hover:text-interactive-hover focus-visible:-outline-offset-2",
+          "aria-[current=page]:border-interactive aria-[current=page]:font-semibold aria-[current=page]:text-interactive"
+        ]}
+      >
+        <span><%= render_slot(item) %></span>
+        <span :if={item[:subtitle]} class="text-xs font-normal text-text-secondary">
+          <%= item.subtitle %>
+        </span>
+      </.link>
+    </nav>
+    """
+  end
+
+  @doc "Renders a labelled search field with an integrated clear link."
+  attr :id, :string, required: true
+  attr :name, :string, required: true
+  attr :label, :string, required: true
+  attr :value, :string, default: ""
+  attr :clear_href, :string, required: true
+
+  def search_input(assigns) do
+    ~H"""
+    <div class="relative min-w-0 flex-1">
+      <label for={@id} class="sr-only"><%= @label %></label>
+      <.icon name="hero-magnifying-glass" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+      <input
+        id={@id}
+        name={@name}
+        type="search"
+        value={@value}
+        placeholder={@label}
+        class={[
+          "min-h-control w-full rounded-md border-border-strong bg-surface py-1.5 pl-9 text-text placeholder:text-text-muted",
+          "focus:border-interactive focus:ring-0 focus-visible:outline-interactive sm:text-sm [@media(pointer:coarse)]:min-h-control-touch",
+          @value != "" && "pr-12 [&::-webkit-search-cancel-button]:hidden"
+        ]}
+      />
+      <.link
+        :if={@value != ""}
+        href={@clear_href}
+        class={[button_classes(:tertiary, :icon), "absolute right-0.5 top-1/2 -translate-y-1/2 focus-visible:-outline-offset-2"]}
+        aria-label="Clear search"
+        title="Clear search"
+      >
+        <.icon name="hero-x-mark" class="h-5 w-5" />
+      </.link>
+    </div>
+    """
+  end
+
+  @doc "Lays out listing search, filters, utilities, and a result count."
+  attr :result_id, :string, default: nil
+
+  slot :search
+  slot :inner_block
+  slot :results
+
+  def listing_toolbar(assigns) do
+    ~H"""
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-surface-muted p-3">
+      <div :if={@search != []} class="w-full sm:w-auto sm:min-w-64 sm:flex-1">
+        <%= render_slot(@search) %>
+      </div>
+      <%= render_slot(@inner_block) %>
+      <p :if={@results != []} id={@result_id} class="ml-auto text-compact tabular-nums text-text-secondary">
+        <%= render_slot(@results) %>
+      </p>
+    </div>
+    """
+  end
+
   @doc ~S"""
   Renders a table with generic styling.
 

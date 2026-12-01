@@ -63,8 +63,36 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert [_] = Floki.find(document, "form[aria-label='Search reservations'] button[type=submit].bg-surface")
       assert [filter] = Floki.find(document, "nav[aria-label='Filter reservations by event'] a[aria-current=page]")
       assert [classes] = Floki.attribute(filter, "class")
-      assert classes =~ "aria-[current=page]:bg-selected"
+      assert classes =~ "aria-[current=page]:border-interactive"
       refute "bg-primary" in String.split(classes)
+    end
+
+    test "event tabs distinguish productions and carry the current filters", %{conn: conn} do
+      {:ok, first_production} = SeatyReservation.Productions.create_production(%{name: "First play"})
+      {:ok, second_production} = SeatyReservation.Productions.create_production(%{name: "Second play"})
+      future = NaiveDateTime.utc_now() |> NaiveDateTime.add(86_400, :second) |> NaiveDateTime.truncate(:second)
+      first = event_fixture(%{code: "A", production_id: first_production.id})
+      second = event_fixture(%{code: "A", datetime: future, production_id: second_production.id})
+      same_time = event_fixture(%{code: "A", datetime: future, production_id: first_production.id})
+      duplicate = event_fixture(%{code: "A", datetime: future, production_id: first_production.id})
+      filters = %{q: "Stage & aisle", todo: "1"}
+      current = ~p"/reservations?#{Map.put(filters, :event_id, first.id)}"
+      event_paths = for event <- [first, second, same_time, duplicate] do
+        ~p"/reservations?#{Map.put(filters, :event_id, event.id)}"
+      end
+
+      page = get(reader_conn(conn), current) |> html_response(200) |> Floki.parse_document!()
+      tabs = Floki.find(page, "main nav[aria-label='Filter reservations by event']")
+      assert Floki.attribute(tabs, "a[aria-current=page]", "href") == [current]
+      assert Floki.attribute(tabs, "a", "href") |> Enum.sort() ==
+               Enum.sort([~p"/reservations?#{filters}" | event_paths])
+
+      text = Enum.map(Floki.find(tabs, "a"), &Floki.text/1)
+      assert Enum.uniq(text) == text
+      assert Enum.any?(text, &(&1 =~ "A · 10.09.2023 21:17" && &1 =~ "First play"))
+      assert Enum.any?(text, &(&1 =~ "Second play"))
+      assert Floki.attribute(page, "a[aria-label='Clear search']", "href") ==
+               [~p"/reservations?#{%{event_id: first.id, todo: "1"}}"]
     end
 
     test "orders by performance time and descending priority across filters", %{conn: conn} do
@@ -160,7 +188,8 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert Floki.text(Floki.find(filtered, "#reservation-result-count")) |> String.trim() == "1 reservation shown"
       controls = Floki.find(filtered, "button[data-reservation-details][aria-controls=reservations]")
       assert Floki.attribute(controls, "data-reservation-details") == ["open", "closed"]
-      assert Enum.map(controls, &(Floki.text(&1) |> String.trim())) == ["Expand all", "Collapse all"]
+      assert Floki.attribute(controls, "aria-label") == ["Expand all", "Collapse all"]
+      assert Floki.attribute(controls, "title") == ["Expand all", "Collapse all"]
       assert Floki.attribute(filtered, "form[aria-label='Search reservations'] input[name=event_id]", "value") == [to_string(second.id)]
       assert Floki.attribute(filtered, "#reservation-search", "value") == ["Berger"]
       assert Floki.attribute(filtered, "nav[aria-label='Filter reservations by event'] a[aria-current=page]", "href") ==

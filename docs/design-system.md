@@ -503,7 +503,7 @@ Any future alternative selector pattern must be an explicit design decision appl
 
 ### Implementation
 
-Use a shared resource selector component rather than separate production-specific and event-specific implementations.
+Use `CoreComponents.resource_tabs/1` for both selectors. Pass the destination and current state for each item. Event tabs show production names on a second line when the selector includes multiple productions. If the displayed event labels still coincide, include the event ID.
 
 Preserve existing URL state, filtering behavior, authorization, and resource relationships.
 
@@ -543,7 +543,7 @@ Preserve existing filter semantics and counts.
 
 Use accessible selected or pressed states where appropriate.
 
-Use the shared `:filter` variant for bordered filters. `aria-pressed="true"` or `aria-current="page"` applies the selected surface, interactive text and border, and an underline. The existing reservation filters keep their URL-based selection and explicit search submission until the resource selector and toolbar migration.
+Use the shared `:filter` variant for bordered filters. `aria-pressed="true"` or `aria-current="page"` applies the selected surface, interactive text and border, and an underline. The reservation To do filter uses a GET form that carries the current event and search query.
 
 ### Search Input
 
@@ -561,6 +561,8 @@ A separate Search button is unnecessary when automatic search provides equivalen
 
 Preserve server-side search semantics.
 
+Use `CoreComponents.search_input/1` inside the listing's search form and supply a clear link that preserves the other filters. Reservation search uses an explicit GET submission so typing can continue uninterrupted on the controller-rendered page.
+
 ### Listing Toolbar
 
 Recommended arrangement:
@@ -571,6 +573,8 @@ Recommended arrangement:
 4. Result count
 
 Use a single horizontal row on desktop where practical.
+
+Use `CoreComponents.listing_toolbar/1` to place the search form, filters and utilities, and secondary result text in this order.
 
 Allow controls to wrap on smaller screens.
 

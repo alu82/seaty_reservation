@@ -11,6 +11,30 @@ defmodule SeatyReservationWeb.ReservationHTML do
 
   defp can_edit_reservation?(user), do: Authorization.can(user.role) |> Authorization.update?(Reservation)
 
+  defp event_tab_labels(events) do
+    show_productions = length(Enum.uniq_by(events, & &1.production_id)) > 1
+
+    tabs =
+      for event <- events do
+        label = "#{event.code} · #{format_datetime(event.datetime)}"
+        production = if show_productions && event.production, do: event.production.name
+        {event, {label, production}}
+      end
+
+    counts = Enum.frequencies_by(tabs, &elem(&1, 1))
+
+    for {event, {label, production} = key} <- tabs do
+      subtitle =
+        if counts[key] > 1 do
+          Enum.join(Enum.reject([production, "Event #{event.id}"], &is_nil/1), " · ")
+        else
+          production
+        end
+
+      {event, label, subtitle}
+    end
+  end
+
   defp reservation_filter_path(event, search, todo_only) do
     ~p"/reservations?#{reservation_filter_params(event, search, todo_only)}"
   end
