@@ -401,18 +401,15 @@ defmodule SeatyReservation.Reservations do
     query |> with_group_number() |> Repo.all()
   end
 
-  def list_reservations_for_overview(event_id, search, todo_only \\ false)
+  def list_reservations_for_overview(event_id, search, todo_only \\ false) do
+    query =
+      from r in Reservation,
+        join: e in assoc(r, :event),
+        order_by: [asc: e.datetime, asc: e.id, desc: r.prio, asc: r.code]
 
-  def list_reservations_for_overview(nil, search, todo_only) do
-    Reservation
-    |> maybe_filter_follow_ups(todo_only)
-    |> with_group_number()
-    |> Repo.all()
-    |> search_reservations(search)
-  end
+    query = if event_id, do: from(r in query, where: r.event_id == ^event_id), else: query
 
-  def list_reservations_for_overview(event_id, search, todo_only) do
-    from(r in Reservation, where: r.event_id == ^event_id, order_by: [desc: r.prio])
+    query
     |> maybe_filter_follow_ups(todo_only)
     |> with_group_number()
     |> Repo.all()

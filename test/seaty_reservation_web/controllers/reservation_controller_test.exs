@@ -47,6 +47,37 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert html_response(conn, 200) =~ "Listing Reservations"
     end
 
+    test "orders by performance time and descending priority across filters", %{conn: conn} do
+      later = event_fixture(%{code: "AAA", datetime: ~N[2026-12-05 20:00:00]})
+      earlier = event_fixture(%{code: "ZZZ", datetime: ~N[2026-12-04 20:00:00]})
+      later_booking = reservation_fixture(%{"event_id" => later.id, "comment" => "Match"})
+      low = reservation_fixture(%{"event_id" => earlier.id, "comment" => ""})
+      high = reservation_fixture(%{"event_id" => earlier.id, "comment" => "Match"})
+      tied = reservation_fixture(%{"event_id" => earlier.id, "comment" => "Match"})
+
+      for {reservation, priority} <- [{low, 100}, {high, 200}, {tied, 200}] do
+        assert {:ok, _} = SeatyReservation.Reservations.update_reservation(reservation, %{prio: priority})
+      end
+
+      editor = editor_conn(conn)
+
+      for {params, expected} <- [
+            {%{}, [high, tied, low, later_booking]},
+            {%{event_id: earlier.id}, [high, tied, low]},
+            {%{q: "Match"}, [high, tied, later_booking]},
+            {%{todo: "1"}, [high, tied, later_booking]},
+            {%{event_id: earlier.id, q: "Match", todo: "1"}, [high, tied]}
+          ] do
+        document =
+          get(editor, ~p"/reservations?#{params}")
+          |> html_response(200)
+          |> Floki.parse_document!()
+
+        assert Floki.attribute(document, "#reservations > li header dl a", "href") ==
+                 Enum.map(expected, &~p"/reservations/#{&1}?token=#{&1.token}")
+      end
+    end
+
     test "searches names, codes, contacts, and both comments within the active event", %{conn: conn} do
       first = event_fixture(%{code: "MAT"})
       second = event_fixture(%{code: "EVE"})
