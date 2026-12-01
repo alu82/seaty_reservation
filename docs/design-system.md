@@ -550,7 +550,7 @@ Search inputs should include:
 - Visible focus state
 - Accessible label
 
-For controller-rendered listings, submit search explicitly through a GET form. Use the query parameters to render the selected filters and results so bookmarked links and browser history restore the same view. Typing only edits the search field. Use `CoreComponents.search_input/1` inside the form and supply a clear link that preserves any other filters.
+For listings that already render the entire search scope, filter loaded rows on input and keep the query in the URL without making a request. Use `CoreComponents.search_input/1` for the labeled input and clear button. Use server-side search when the browser has only part of the searchable data.
 
 ### Listing Toolbar
 
@@ -816,11 +816,11 @@ Use event tabs as defined in the Parent Resource Selectors section.
 
 ### Listing Toolbar
 
-At `sm` and above, keep the 240–320 px search form visible alongside the To do filter, Expand all, and Collapse all, with the result count aligned to the right. Use 16 px chevrons for the expand and collapse controls at all widths. Use a labeled magnifying glass submit button at the right edge of the search input. Submit by activating the button or pressing Enter in the field.
+At `sm` and above, keep the search field visible alongside the To do filter, Expand all, and Collapse all, with the result count aligned to the right. Use 16 px chevrons for the expand and collapse controls at all widths.
 
-Below `sm`, start with the search disclosure button, To do filter, expand and collapse controls, and the result count. Let controls wrap on narrow screens. Opening the disclosure reveals the same GET form below the toolbar and focuses the search input. Use a visible Search submit button. Close the form with the disclosure button or Escape, which returns focus to the disclosure. Opening, editing, and closing the form leave the current results in place until the form is submitted.
+Below `sm`, start with the search disclosure button, To do filter, expand and collapse controls, and the result count. Let controls wrap on narrow screens. Opening the disclosure reveals the field below the toolbar and focuses it. The disclosure button or Escape closes the field, returning focus to the disclosure.
 
-Keep the submitted query visible below the mobile toolbar, including when the form is collapsed. Use the clear link to remove only `q` from the URL while keeping the selected event and To do filter. The To do filter displays its count and uses the outlined flag when inactive and the filled flag when selected.
+Filter reservations as staff type or clear the field. Show the active query and Clear control inside the search field. Clearing search removes only `q` from the URL. Search requires JavaScript. Event and To do navigation use the server and carry the active query. The To do filter displays its count and uses the outlined flag when inactive and the filled flag when selected.
 
 ### Listing Content
 
@@ -836,7 +836,7 @@ Recommended column order:
 
 Include additional existing columns where operationally necessary.
 
-Show the associated event in expanded details when All events is selected. Keep the Name column limited to the guest's name.
+Show the associated event in expanded reservation details for every event filter. Keep the Name column limited to the guest's name.
 
 ### Collapsed State
 
@@ -937,6 +937,8 @@ Ensure the associated event remains identifiable if groups from multiple events 
 Put Edit seating group in the contextual menu. Use the group editing page for deletion.
 
 ### Behavior
+
+Place the shared search field in Available reservations on editable seating-group pages. Filter that table as staff type, matching reservation code, name, or guest comment. Preserve checked reservations even when the search hides them.
 
 Preserve existing event scoping and group management behavior.
 

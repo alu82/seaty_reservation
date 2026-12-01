@@ -60,13 +60,14 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert [link] = Floki.find(document, "main header a.bg-primary[href='/reservations/new']")
       assert String.trim(Floki.text(link)) == "New reservation"
       assert [] = Floki.find(link, "button")
-      assert [_] = Floki.find(document, "button[data-listing-search-toggle][type=button][aria-controls=reservation-search-form][aria-expanded=false]")
-      assert [search] = Floki.find(document, "form#reservation-search-form[method=get][action='/reservations']")
-      assert [_] = Floki.find(search, "button[type=submit][aria-label='Search reservations'] .hero-magnifying-glass")
-      assert [mobile_submit] = Floki.find(search, "button[type=submit].bg-surface")
-      assert mobile_submit |> Floki.text() |> String.trim() == "Search"
+      assert [_] = Floki.find(document, "button[data-reservation-search-toggle][type=button][aria-controls=reservation-search-panel][aria-expanded=false]")
+      assert [search] = Floki.find(document, "#reservation-search-panel[hidden]")
+      assert [_] = Floki.find(search, "label[for=reservation-search]")
+      assert [_] = Floki.find(search, "input[type=search]")
+      assert [_] = Floki.find(search, "button[type=button][aria-label='Clear search']")
+      assert [] = Floki.find(search, "button[type=submit]")
       assert [_] = Floki.find(document, "button[name=todo][aria-pressed=false] .hero-flag")
-      assert Floki.find(document, "#reservation-active-search") == []
+      assert [_] = Floki.find(document, "button[aria-label='Clear search']")
       assert [filter] = Floki.find(document, "nav[aria-label='Filter reservations by event'] a[aria-current=page]")
       assert [classes] = Floki.attribute(filter, "class")
       assert classes =~ "aria-[current=page]:border-interactive"
@@ -97,10 +98,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert Enum.uniq(text) == text
       assert Enum.any?(text, &(&1 =~ "A · 10.09.2023 21:17" && &1 =~ "First play"))
       assert Enum.any?(text, &(&1 =~ "Second play"))
-      clear_path = ~p"/reservations?#{%{event_id: first.id, todo: "1"}}"
-      assert [clear_path, clear_path] == Floki.attribute(page, "a[aria-label='Clear search']", "href")
-      assert Floki.text(Floki.find(page, "#reservation-active-search p span")) == "Stage & aisle"
-      assert Floki.attribute(page, "#reservation-search-form input[name=todo]", "value") == ["1"]
+      assert Floki.attribute(page, "#reservation-search", "value") == ["Stage & aisle"]
       assert Floki.attribute(page, "form[aria-label='Filter reservations by to-do status'] input[name=q]", "value") ==
                ["Stage & aisle"]
       assert [_] = Floki.find(page, "button[name=todo][aria-pressed=true] .hero-flag-solid")
@@ -123,7 +121,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       for {params, expected} <- [
             {%{}, [high, tied, low, later_booking]},
             {%{event_id: earlier.id}, [high, tied, low]},
-            {%{q: "Match"}, [high, tied, later_booking]},
+            {%{q: "Match"}, [high, tied, low, later_booking]},
             {%{todo: "1"}, [high, tied, later_booking]},
             {%{event_id: earlier.id, q: "Match", todo: "1"}, [high, tied]}
           ] do
@@ -137,7 +135,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       end
     end
 
-    test "searches names, codes, contacts, and both comments within the active event", %{conn: conn} do
+    test "renders searchable fields and preserves the query within the active event", %{conn: conn} do
       first = event_fixture(%{code: "MAT"})
       second = event_fixture(%{code: "EVE"})
 
@@ -156,13 +154,19 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       reservation_fixture(%{"event_id" => second.id, "name" => "Ben", "comment" => "With Berger", "preferred_row" => ""})
       editor = editor_conn(conn)
 
-      for query <- ["  MÜLLER ", booking.code, "anna@example.org", "near berger", "BY PHONE"] do
+      for query <- ["  MÜLLER ", "no-match"] do
         doc =
           get(editor, ~p"/reservations?#{%{q: query}}")
           |> html_response(200)
           |> Floki.parse_document!()
 
-        assert [row, details] = Floki.find(doc, "#reservations > tbody > tr")
+        assert [row, details] = Floki.find(doc, "#reservation-#{booking.id} > tr")
+        assert Floki.attribute(doc, "#reservation-search", "value") == [String.trim(query)]
+        assert length(Floki.find(doc, "#reservations > tbody")) == 2
+        fields = Floki.find([row, details], "[data-reservation-search-field]")
+        assert Enum.map(fields, &Floki.text/1) ==
+                 [booking.code, "Anna Müller", "anna@example.org", "Please seat us near Berger.",
+                  "Confirmed by phone.\nUse the side entrance."]
         assert Floki.text(row) =~ "Anna Müller"
         assert Floki.text(row) =~ booking.code
         refute Floki.text(row) =~ "Please seat us near Berger."
@@ -189,6 +193,9 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert Floki.text(row) =~ "Ben"
       assert Floki.find(row, "[aria-label^='Preferred row']") == []
       refute Floki.text(row) =~ second.code <> " ·"
+      assert [event_link] = Floki.find(filtered, "#reservations > tbody > tr[hidden] dl a")
+      assert Floki.text(event_link) =~ second.code <> " ·"
+      assert Floki.attribute(event_link, "href") == [~p"/reservations?#{params}"]
 
       assert Floki.text(Floki.find(all, "#reservation-result-count")) |> String.trim() == "2 reservations"
       assert Floki.text(Floki.find(filtered, "#reservation-result-count")) |> String.trim() == "1 reservation"
@@ -196,18 +203,13 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert Floki.attribute(controls, "data-table-details") == ["open", "closed"]
       assert Floki.attribute(controls, "aria-label") == ["Expand all", "Collapse all"]
       assert Floki.attribute(controls, "title") == ["Expand all", "Collapse all"]
-      assert Floki.attribute(filtered, "form[aria-label='Search reservations'] input[name=event_id]", "value") == [to_string(second.id)]
       assert Floki.attribute(filtered, "#reservation-search", "value") == ["Berger"]
       assert Floki.attribute(filtered, "nav[aria-label='Filter reservations by event'] a[aria-current=page]", "href") ==
                [~p"/reservations?#{params}"]
 
-      clear_path = ~p"/reservations?event_id=#{second.id}"
-      assert Floki.attribute(filtered, "a[aria-label='Clear search'][title='Clear search']", "href") ==
-               [clear_path, clear_path]
       assert Floki.find(filtered, "a[href='/reservations_csv']") == []
-      empty = get(editor, ~p"/reservations?q=no-match") |> html_response(200)
-      assert empty =~ "No reservations match your search."
-      assert Floki.find(Floki.parse_document!(empty), "button[data-table-details]") == []
+      assert [empty] = Floki.find(filtered, "#reservation-search-empty[hidden]")
+      assert Floki.text(empty) =~ "No reservations match your search."
     end
 
     test "renders one accessible table with the summary and detail fields for both layouts", %{conn: conn} do

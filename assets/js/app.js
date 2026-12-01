@@ -22,6 +22,8 @@ import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import topbar from "../vendor/topbar"
 import "./row_actions"
+import "./reservation_search"
+import {bindSearchInput, searchableRows, filterRows} from "./search_filter"
 
 let csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 let liveSocket = new LiveSocket("/live", Socket, {params: {_csrf_token: csrfToken}})
@@ -51,32 +53,6 @@ for (const tabs of document.querySelectorAll("[data-resource-tabs]")) {
   if (tab.right > bar.right) tabs.scrollLeft += tab.right - bar.right
 }
 
-for (const toggle of document.querySelectorAll("[data-listing-search-toggle]")) {
-  const form = document.getElementById(toggle.getAttribute("aria-controls"))
-  const input = form.querySelector("input[type=search]")
-
-  function setSearchExpanded(expanded) {
-    toggle.setAttribute("aria-expanded", String(expanded))
-    form.toggleAttribute("data-collapsed", !expanded)
-    if (expanded) input.focus()
-    else toggle.focus()
-  }
-
-  form.setAttribute("data-collapsed", "")
-  toggle.parentElement.hidden = false
-
-  toggle.addEventListener("click", () => {
-    setSearchExpanded(toggle.getAttribute("aria-expanded") !== "true")
-  })
-
-  form.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !toggle.getClientRects().length) return
-
-    event.preventDefault()
-    setSearchExpanded(false)
-  })
-}
-
 document.addEventListener("click", (event) => {
   const toggle = event.target.closest("button[data-table-expand]")
   if (toggle) {
@@ -89,7 +65,7 @@ document.addEventListener("click", (event) => {
     const table = document.getElementById(control.getAttribute("aria-controls"))
     const expanded = control.dataset.tableDetails === "open"
 
-    for (const toggle of table.querySelectorAll("button[data-table-expand]")) {
+    for (const toggle of table.querySelectorAll("tbody:not([hidden]) button[data-table-expand]")) {
       setRowExpanded(toggle, expanded)
     }
   }
@@ -101,17 +77,27 @@ function setRowExpanded(toggle, expanded) {
   toggle.setAttribute("aria-expanded", String(expanded))
 }
 
-document.addEventListener("input", (event) => {
-  if (!event.target.matches("[data-group-picker] input[type=search]")) return
+const availableReservations = document.querySelector("[data-group-available]")
+const groupSearch = availableReservations?.querySelector("[data-group-search]")
+if (groupSearch) {
+  const input = groupSearch.querySelector("#group-search")
+  const status = groupSearch.querySelector("[data-group-search-status]")
+  const region = availableReservations.querySelector("[data-listing-table]")
+  const empty = availableReservations.querySelector("[data-group-search-empty]")
+  const rows = searchableRows(region.querySelectorAll("tbody > tr"))
 
-  const query = event.target.value.trim().replace(/\s+/g, " ").toLocaleLowerCase()
-  const form = event.target.form
+  const refreshSearch = bindSearchInput(input, (query) => {
+    const count = filterRows(rows, query)
+    region.hidden = count === 0
+    empty.hidden = count !== 0
 
-  for (const booking of form.querySelectorAll("tbody tr")) {
-    const fields = booking.querySelectorAll("[data-group-search-text]")
-    const matches = Array.from(fields).some((field) =>
-      field.textContent.replace(/\s+/g, " ").toLocaleLowerCase().includes(query)
-    )
-    booking.hidden = !matches
-  }
-})
+    const label = count === 1 ? "1 reservation" : `${count} reservations`
+    if (status.textContent !== label) status.textContent = label
+  })
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) event.preventDefault()
+  })
+  groupSearch.hidden = false
+  refreshSearch()
+}

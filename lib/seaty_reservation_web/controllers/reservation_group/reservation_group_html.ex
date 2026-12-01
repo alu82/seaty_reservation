@@ -27,10 +27,10 @@ defmodule SeatyReservationWeb.ReservationGroupHTML do
           <span class="sr-only">Include <%= reservation.code %> in the group</span>
         </label>
       </:col>
-      <:col :let={reservation} label="Reservation code"><span data-group-search-text><%= reservation.code %></span></:col>
-      <:col :let={reservation} label="Name"><span data-group-search-text><%= reservation.name %></span></:col>
+      <:col :let={reservation} label="Reservation code"><span data-reservation-search-field><%= reservation.code %></span></:col>
+      <:col :let={reservation} label="Name"><span data-reservation-search-field><%= reservation.name %></span></:col>
       <:col :let={reservation} label="Comment">
-        <div data-group-search-text class="min-w-[6rem] max-w-xs whitespace-pre-line [overflow-wrap:anywhere]"><%= reservation.comment %></div>
+        <div data-reservation-search-field class="min-w-[6rem] max-w-xs whitespace-pre-line [overflow-wrap:anywhere]"><%= reservation.comment %></div>
       </:col>
       <:col :let={reservation} label="Seats" numeric><%= reservation.seats %></:col>
       <:col :let={reservation} label="Priority" numeric><%= reservation.prio %></:col>

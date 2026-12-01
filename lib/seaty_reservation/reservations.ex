@@ -401,7 +401,7 @@ defmodule SeatyReservation.Reservations do
     query |> with_group_number() |> Repo.all()
   end
 
-  def list_reservations_for_overview(event_id, search, todo_only \\ false) do
+  def list_reservations_for_overview(event_id, todo_only) do
     query =
       from r in Reservation,
         join: e in assoc(r, :event),
@@ -414,7 +414,6 @@ defmodule SeatyReservation.Reservations do
     |> maybe_filter_follow_ups(todo_only)
     |> with_group_number()
     |> Repo.all()
-    |> search_reservations(search)
   end
 
   def count_open_follow_ups(event_id) do
@@ -429,26 +428,6 @@ defmodule SeatyReservation.Reservations do
 
   defp maybe_filter_follow_ups(query, true) do
     from r in query, where: r.seats > 0 and r.follow_up_status == :open
-  end
-
-  defp search_reservations(reservations, ""), do: reservations
-
-  defp search_reservations(reservations, search) do
-    query = String.downcase(search)
-
-    Enum.filter(reservations, fn reservation ->
-      fields = [
-        reservation.name,
-        reservation.code,
-        reservation.contact,
-        reservation.comment,
-        reservation.internal_comment
-      ]
-
-      Enum.any?(fields, fn field ->
-        is_binary(field) && String.contains?(String.downcase(field), query)
-      end)
-    end)
   end
 
   def list_reservation_groups(event_id) do

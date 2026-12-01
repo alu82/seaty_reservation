@@ -8,21 +8,23 @@
   for={%{}}
   action={if @group, do: ~p"/events/#{@event}/reservation_groups/#{@group}/review", else: ~p"/events/#{@event}/reservation_groups/review"}
   method="post"
-  data-group-picker
   class="space-y-8"
 >
-  <div class="max-w-md">
-    <.input type="search" id="group-search" name="group_search" label="Find by name, code, or comment" value="" />
-  </div>
-
   <section :if={@group} aria-labelledby="current-members-heading">
     <.section_header id="current-members-heading">Current members</.section_header>
     <.bookings_table id="group-members" label="Current members" reservations={@members} selected={@selected} editable />
   </section>
 
-  <section aria-labelledby="available-reservations-heading">
+  <section aria-labelledby="available-reservations-heading" data-group-available>
     <.section_header id="available-reservations-heading">Available reservations</.section_header>
+    <div :if={@available != []} hidden data-group-search class="mb-4 max-w-xs">
+      <.search_input id="group-search" label="Find by name, code, or comment" />
+      <span class="sr-only" aria-live="polite" data-group-search-status></span>
+    </div>
     <.bookings_table id="available-reservations" label="Available reservations" reservations={@available} selected={@selected} editable />
+    <div :if={@available != []} hidden data-group-search-empty>
+      <.empty_state>No reservations match your search.</.empty_state>
+    </div>
   </section>
 
   <.button type="submit">Review group</.button>

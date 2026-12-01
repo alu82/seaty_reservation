@@ -151,11 +151,16 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     path = ~p"/events/#{event}/reservation_groups/#{group}"
     form = get(editor, path) |> html_response(200) |> Floki.parse_document!()
     assert length(Floki.find(form, ~s(input[name="members[]"][checked]))) == 2
-    searchable_text = form |> Floki.find("[data-group-search-text]") |> Floki.text()
+    searchable_text = form |> Floki.find("[data-reservation-search-field]") |> Floki.text()
     assert searchable_text =~ first.comment
     assert searchable_text =~ third.comment
     refute Floki.raw_html(form) =~ first.contact
-    assert Floki.text(form) =~ "Find by name, code, or comment"
+    assert [_] = Floki.find(form, "input#group-search[type=search][placeholder='Find by name, code, or comment']")
+    assert [_] = Floki.find(form, "label[for=group-search].sr-only")
+    assert [_] = Floki.find(form, "[data-group-search] button[type=button][aria-label='Clear search']")
+    assert [_] = Floki.find(form, "[data-group-available] #group-search")
+    assert [_] = Floki.find(form, "[data-group-available] [data-group-search-empty][hidden]")
+    assert [] = Floki.find(form, "section[aria-labelledby=current-members-heading] #group-search, section[aria-labelledby=current-members-heading] [data-group-search-empty]")
 
     preview =
       post(editor, ~p"/events/#{event}/reservation_groups/#{group}/review", %{

@@ -22,7 +22,7 @@ defmodule SeatyReservationWeb.ReservationController do
       |> Enum.sort_by(& &1.datetime, NaiveDateTime)
 
     render(conn, :index,
-      reservations: Reservations.list_reservations_for_overview(event_id, search, todo_only),
+      reservations: Reservations.list_reservations_for_overview(event_id, todo_only),
       todo_only: todo_only,
       todo_count: Reservations.count_open_follow_ups(event_id),
       events: events,

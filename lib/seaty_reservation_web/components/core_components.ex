@@ -621,49 +621,35 @@ defmodule SeatyReservationWeb.CoreComponents do
     """
   end
 
-  @doc "Renders a labelled search field with an integrated desktop submit button and clear link."
+  @doc "Renders a labelled search field with a clear button for browser filtering."
   attr :id, :string, required: true
-  attr :name, :string, required: true
   attr :label, :string, required: true
   attr :value, :string, default: ""
-  attr :clear_href, :string, required: true
 
   def search_input(assigns) do
     ~H"""
     <div class="relative min-w-0 flex-1">
       <label for={@id} class="sr-only"><%= @label %></label>
+      <.icon name="hero-magnifying-glass" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
       <input
         id={@id}
-        name={@name}
         type="search"
         value={@value}
         placeholder={@label}
-        class={[
-          "min-h-control w-full rounded-md border-border-strong bg-surface px-3 py-1.5 text-text placeholder:text-text-muted",
-          "focus:border-interactive focus:ring-0 focus-visible:outline-interactive sm:text-sm [@media(pointer:coarse)]:min-h-control-touch",
-          "sm:[&::-webkit-search-cancel-button]:hidden",
-          if(@value == "", do: "sm:pr-12", else: "sm:pr-24")
-        ]}
+        class="min-h-control w-full rounded-md border-border-strong bg-surface py-1.5 pl-9 pr-12 text-text placeholder:text-text-muted focus:border-interactive focus:ring-0 focus-visible:outline-interactive sm:text-sm [@media(pointer:coarse)]:min-h-control-touch [&::-webkit-search-cancel-button]:hidden"
       />
-      <.link
-        :if={@value != ""}
-        href={@clear_href}
-        class={[button_classes(:tertiary, :icon), "absolute right-12 top-1/2 -translate-y-1/2 focus-visible:-outline-offset-2 max-sm:hidden"]}
-        aria-label="Clear search"
-        title="Clear search"
-      >
-        <.icon name="hero-x-mark" class="h-5 w-5" />
-      </.link>
-      <.button
-        type="submit"
-        variant={:tertiary}
-        size={:icon}
-        class="absolute right-0.5 top-1/2 -translate-y-1/2 focus-visible:-outline-offset-2 max-sm:hidden"
-        aria-label={@label}
-        title={@label}
-      >
-        <.icon name="hero-magnifying-glass" class="h-5 w-5" />
-      </.button>
+      <div hidden data-search-clear>
+        <.button
+          type="button"
+          variant={:tertiary}
+          size={:icon}
+          class="absolute right-0.5 top-1/2 -translate-y-1/2 focus-visible:-outline-offset-2"
+          aria-label="Clear search"
+          title="Clear search"
+        >
+          <.icon name="hero-x-mark" class="h-5 w-5" />
+        </.button>
+      </div>
     </div>
     """
   end

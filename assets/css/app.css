@@ -31,7 +31,7 @@ pre {
     @apply sr-only;
   }
 
-  #reservations > tbody,
+  #reservations > tbody:not([hidden]),
   #reservations > tbody > tr:not([hidden]),
   #reservations > tbody > tr > td[colspan],
   #events {

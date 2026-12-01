@@ -28,7 +28,7 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     refute guest =~ "Mark done"
   end
 
-  test "filters by event and search and exposes accessible staff-only controls", %{conn: conn} do
+  test "filters by event and to-do status and exposes accessible staff-only controls", %{conn: conn} do
     first_event = event_fixture()
     other_event = event_fixture()
     match = reservation_fixture(%{"event_id" => first_event.id, "name" => "Match", "comment" => "Near the stage"})
@@ -41,7 +41,8 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     params = %{event_id: first_event.id, q: "Match", todo: "1"}
     reader = reader_conn(conn)
     reader_doc = get(reader, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
-    assert [row] = Floki.find(reader_doc, "#reservations > tbody > tr:first-child")
+    assert length(Floki.find(reader_doc, "#reservations > tbody")) == 2
+    assert [row] = Floki.find(reader_doc, "#reservation-#{match.id}-summary")
     assert Floki.find(row, "button[name=status], a[href*='/edit']") == []
     assert Floki.find(row, "[role=img][aria-label='To do'] .hero-flag-solid") != []
     assert [mobile_flags] = Floki.find(reader_doc, "#reservation-#{match.id}-details .reservation-detail-flags")
@@ -54,7 +55,7 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
       Floki.find(reader_doc, "main nav[aria-label], main form[aria-label]")
       |> Floki.attribute("aria-label")
 
-    assert controls == ["Filter reservations by event", "Search reservations", "Filter reservations by to-do status"]
+    assert controls == ["Filter reservations by event", "Filter reservations by to-do status"]
 
     refute Floki.text(row) =~ "Mark done"
     assert redirected_to(patch(reader, ~p"/reservations/#{match}/follow_up", status: "done")) == "/"
@@ -66,7 +67,7 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     action = ~p"/reservations/#{match}/follow_up?#{list_params}"
     editor_filtered = get(editor, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
     for selector <- ["td.reservation-flags", ".reservation-detail-flags"] do
-      assert [flag_section] = Floki.find(editor_filtered, "#reservations #{selector}")
+      assert [flag_section] = Floki.find(editor_filtered, "#reservation-#{match.id} #{selector}")
       assert Floki.attribute(flag_section, "form", "action") == [action]
       assert [flag] = Floki.find(flag_section, "button[name=status][aria-label='To do']")
       assert Floki.attribute(flag, "aria-pressed") == ["true"]
@@ -96,7 +97,7 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
       |> Floki.parse_document!()
 
     for selector <- ["td.reservation-flags", ".reservation-detail-flags"] do
-      assert [flags] = Floki.find(cancelled_doc, "#reservations #{selector}")
+      assert [flags] = Floki.find(cancelled_doc, "#reservation-#{cancelled.id} #{selector}")
       assert Floki.text(flags) =~ "Cancelled"
       assert Floki.find(flags, "button[name=status]") == []
     end

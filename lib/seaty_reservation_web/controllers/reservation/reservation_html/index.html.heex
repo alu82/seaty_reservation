@@ -28,7 +28,6 @@
 </.resource_tabs>
 
 <% result_count = length(@reservations) %>
-<% clear_search_path = reservation_filter_path(@event, "", @todo_only) %>
 <.listing_toolbar result_id="reservation-result-count">
   <:search_toggle>
     <div hidden class="sm:hidden">
@@ -39,38 +38,23 @@
         class="aria-expanded:bg-selected"
         aria-label="Search reservations"
         title="Search reservations"
-        aria-controls="reservation-search-form"
+        aria-controls="reservation-search-panel"
         aria-expanded="false"
-        data-listing-search-toggle
+        data-reservation-search-toggle
       >
         <.icon name="hero-magnifying-glass" class="h-5 w-5" />
       </.button>
     </div>
   </:search_toggle>
   <:search>
-    <form
-      id="reservation-search-form"
-      action={~p"/reservations"}
-      method="get"
-      aria-label="Search reservations"
-      class="order-last flex w-full items-center gap-2 max-sm:data-[collapsed]:hidden sm:order-none sm:w-auto sm:min-w-[15rem] sm:max-w-xs sm:flex-1"
-    >
-      <input :if={@event} type="hidden" name="event_id" value={@event.id} />
-      <input :if={@todo_only} type="hidden" name="todo" value="1" />
-      <.search_input
-        id="reservation-search"
-        name="q"
-        label="Search reservations"
-        value={@search}
-        clear_href={clear_search_path}
-      />
-      <.button type="submit" variant={:secondary} class="sm:hidden">Search</.button>
-    </form>
+    <div id="reservation-search-panel" hidden class="order-last w-full sm:order-none sm:w-auto sm:min-w-[15rem] sm:max-w-xs sm:flex-1">
+      <.search_input id="reservation-search" label="Search reservations" value={@search} />
+    </div>
   </:search>
 
-  <form action={~p"/reservations"} method="get" aria-label="Filter reservations by to-do status">
+  <form action={~p"/reservations"} method="get" aria-label="Filter reservations by to-do status" id="reservation-todo-filter">
     <input :if={@event} type="hidden" name="event_id" value={@event.id} />
-    <input :if={@search != ""} type="hidden" name="q" value={@search} />
+    <input type="hidden" name="q" value={@search} disabled={@search == ""} />
     <.button
       type="submit"
       variant={:filter}
@@ -84,33 +68,32 @@
     </.button>
   </form>
 
-  <.table_details_controls :if={result_count > 0} table_id="reservations" label="Reservation details view" />
+  <div :if={result_count > 0} id="reservation-details-controls">
+    <.table_details_controls table_id="reservations" label="Reservation details view" />
+  </div>
   <:results>
-    <%= result_count %> <%= if result_count == 1, do: "reservation", else: "reservations" %>
+    <span aria-live="polite">
+      <%= result_count %> <%= if result_count == 1, do: "reservation", else: "reservations" %>
+    </span>
   </:results>
 </.listing_toolbar>
-
-<div :if={@search != ""} id="reservation-active-search" class="mt-1 flex items-center gap-1 sm:hidden">
-  <p class="min-w-0 text-compact text-text-secondary [overflow-wrap:anywhere]">
-    Search: <span class="font-medium text-text"><%= @search %></span>
-  </p>
-  <.link
-    href={clear_search_path}
-    class={[button_classes(:tertiary, :icon), "shrink-0"]}
-    aria-label="Clear search"
-    title="Clear search"
-  >
-    <.icon name="hero-x-mark" class="h-5 w-5" />
-  </.link>
-</div>
 
 <% permissions = Authorization.can(@current_user.role) %>
 <% can_edit = Authorization.update?(permissions, Reservation) %>
 <% can_edit_group = Authorization.update?(permissions, ReservationGroup) %>
 <% list_params = Map.put(reservation_filter_params(@event, @search, @todo_only), :from_list, "1") %>
-<% overview_events = if is_nil(@event), do: reservation_event_labels(@reservations), else: %{} %>
+<% event_labels = reservation_event_labels(@reservations) %>
+
+<div id="reservation-search-empty" hidden class="mt-4">
+  <.empty_state>No reservations match your search.</.empty_state>
+</div>
+
+<div :if={result_count == 0} id="reservation-scope-empty" class="mt-4">
+  <.empty_state><%= if @todo_only, do: "No reservations to do.", else: "No reservations yet." %></.empty_state>
+</div>
 
 <.table
+  :if={result_count > 0}
   id="reservations"
   label="Reservations"
   class="mt-4"
@@ -122,13 +105,11 @@
   <:col :let={reservation} label="Priority" class="reservation-priority" numeric><%= reservation.prio %></:col>
   <:col :let={reservation} label="Reservation code" class="reservation-code">
     <.link href={~p"/reservations/#{reservation}?token=#{reservation.token}"} class={link_classes(:entity)}>
-      <%= reservation.code %>
+      <span data-reservation-search-field><%= reservation.code %></span>
     </.link>
   </:col>
   <:col :let={reservation} label="Name" class="reservation-name">
-    <div class="sm:min-w-[7rem] [overflow-wrap:anywhere]">
-      <%= reservation.name %>
-    </div>
+    <div class="sm:min-w-[7rem] [overflow-wrap:anywhere]" data-reservation-search-field><%= reservation.name %></div>
   </:col>
   <:col :let={reservation} label="Seats" class="reservation-seats" numeric>
     <%= reservation.seats %>
@@ -179,16 +160,18 @@
       <.reservation_field label="Created on">
         <span class="tabular-nums"><%= format_datetime(reservation.inserted_at) %></span>
       </.reservation_field>
-      <.reservation_field label="Email" class="col-span-2 sm:col-span-1"><%= reservation.contact %></.reservation_field>
+      <.reservation_field label="Email" class="col-span-2 sm:col-span-1">
+        <span data-reservation-search-field><%= reservation.contact %></span>
+      </.reservation_field>
       <.reservation_field
         :for={{label, comment} <- [{"Comment", reservation.comment}, {"Internal comment", reservation.internal_comment}]}
         label={label}
         class="col-span-2 sm:col-span-1"
       >
-        <span class="whitespace-pre-wrap"><%= field_text(comment) %></span>
+        <span class="whitespace-pre-wrap" data-reservation-search-field={comment not in [nil, ""]}><%= field_text(comment) %></span>
       </.reservation_field>
-      <.reservation_field :if={is_nil(@event)} label="Event" class="col-span-2 sm:col-span-1">
-        <% {label, subtitle} = Map.fetch!(overview_events, reservation.event_id) %>
+      <.reservation_field label="Event" class="col-span-2 sm:col-span-1">
+        <% {label, subtitle} = Map.fetch!(event_labels, reservation.event_id) %>
         <.link href={reservation_filter_path(reservation.event, @search, @todo_only)} class={link_classes(:inline)}>
           <%= label %>
         </.link>
@@ -196,13 +179,6 @@
       </.reservation_field>
     </dl>
   </:details>
-  <:empty>
-    <%= cond do %>
-      <% @search != "" -> %>No reservations match your search.
-      <% @todo_only -> %>No reservations to do.
-      <% true -> %>No reservations yet.
-    <% end %>
-  </:empty>
 </.table>
 
 <section id="groups" aria-labelledby="groups-heading" class="mt-8">
