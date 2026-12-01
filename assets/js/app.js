@@ -39,6 +39,16 @@ liveSocket.connect()
 // >> liveSocket.disableLatencySim()
 window.liveSocket = liveSocket
 
+document.addEventListener("click", (event) => {
+  const control = event.target.closest("button[data-reservation-details]")
+  if (!control) return
+
+  const list = document.getElementById(control.getAttribute("aria-controls"))
+
+  for (const details of list.querySelectorAll("details")) {
+    details.open = control.dataset.reservationDetails === "open"
+  }
+})
 
 document.addEventListener("input", (event) => {
   if (!event.target.matches("[data-group-picker] input[type=search]")) return

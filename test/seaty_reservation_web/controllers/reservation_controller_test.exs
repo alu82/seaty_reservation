@@ -108,12 +108,14 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
         assert Floki.text(row) =~ booking.code
         assert Floki.text(row) =~ "Please seat us near Berger."
         assert Enum.map(Floki.find(row, "header dl dt"), &Floki.text/1) ==
-                 ["Prio", "Reservation Number", "Created on"]
+                 ["Prio", "Reservation Number", "Name", "Seats"]
 
-        assert Enum.map(Floki.find(row, "div > dl dt"), &Floki.text/1) ==
-                 ["Seats", "Name", "E-Mail"]
-
-        assert Enum.map(Floki.find(row, "li > dl dt"), &Floki.text/1) == ["Comment", "Internal Comment"]
+        assert [_] = Floki.find(row, "details:not([open]) > summary")
+        assert Enum.map(Floki.find(row, "details dl:first-of-type dt"), &Floki.text/1) ==
+                 ["Created on", "E-Mail"]
+        assert Enum.map(Floki.find(row, "details dl:last-of-type dt"), &Floki.text/1) ==
+                 ["Comment", "Internal Comment"]
+        assert Floki.find(row, "details + a") != []
         assert Floki.text(row) =~ "Confirmed by phone.\nUse the side entrance."
         assert Floki.attribute(row, "header [role=img]", "aria-label") == ["Preferred row: 5"]
         assert Floki.attribute(row, "header rect.fill-blue-600", "data-row") == ["5"]
@@ -132,15 +134,20 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert Floki.text(row) =~ "Ben"
       assert Floki.find(row, "header > div > div, header [role=img]") == []
       assert Enum.map(Floki.find(row, "header dl dt"), &Floki.text/1) ==
-               ["Prio", "Reservation Number", "Created on"]
+               ["Prio", "Reservation Number", "Name", "Seats"]
 
       assert Floki.text(Floki.find(all, "#reservation-result-count")) |> String.trim() == "2 reservations shown"
       assert Floki.text(Floki.find(filtered, "#reservation-result-count")) |> String.trim() == "1 reservation shown"
+      controls = Floki.find(filtered, "button[data-reservation-details][aria-controls=reservations]")
+      assert Floki.attribute(controls, "data-reservation-details") == ["open", "closed"]
+      assert Enum.map(controls, &(Floki.text(&1) |> String.trim())) == ["Expand all", "Collapse all"]
       assert Floki.attribute(filtered, "form[aria-label='Search reservations'] input[name=event_id]", "value") == [to_string(second.id)]
       assert Floki.attribute(filtered, "#reservation-search", "value") == ["Berger"]
       assert Floki.attribute(filtered, "nav a[aria-current=page]", "href") == [~p"/reservations?#{params}"]
       assert Floki.find(filtered, "a[href='/reservations_csv']") == []
-      assert get(editor, ~p"/reservations?q=no-match") |> html_response(200) =~ "No reservations match your search."
+      empty = get(editor, ~p"/reservations?q=no-match") |> html_response(200)
+      assert empty =~ "No reservations match your search."
+      assert Floki.find(Floki.parse_document!(empty), "button[data-reservation-details]") == []
     end
 
     test "readers see reservation details without an edit action", %{conn: conn} do

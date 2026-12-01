@@ -42,8 +42,8 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     reader = reader_conn(conn)
     reader_doc = get(reader, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
     assert [card] = Floki.find(reader_doc, "#reservations > li")
-    assert Floki.find(card, "footer") == []
-    assert card |> Floki.find("header > div > span:not([role])") |> Floki.text() == "To do"
+    assert Floki.find(card, "button[name=status], details + a") == []
+    assert Floki.find(card, "header [role=img][aria-label='To do'] .hero-flag-solid") != []
     assert Floki.text(reader_doc) =~ "To do (2)"
     assert Floki.attribute(reader_doc, "button[name=todo]", "aria-pressed") == ["true"]
 
@@ -61,16 +61,23 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     editor = editor_conn(conn)
     list_params = Map.put(params, :from_list, "1")
     action = ~p"/reservations/#{match}/follow_up?#{list_params}"
+    editor_filtered = get(editor, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
+    assert [flag] = Floki.find(editor_filtered, "#reservations button[name=status][aria-label='To do']")
+    assert Floki.attribute(flag, "aria-pressed") == ["true"]
+    assert Floki.attribute(flag, "value") == ["done"]
+    assert Floki.find(flag, ".hero-flag-solid") != []
+
     assert_overview_redirect(patch(editor, action, status: "done"), params)
     assert Reservations.get_reservation!(match.id).follow_up_status == :done
 
     editor_doc = get(editor, ~p"/reservations") |> html_response(200) |> Floki.parse_document!()
-    assert Enum.any?(Floki.find(editor_doc, "#reservations > li > footer"), fn footer ->
-      Enum.map(Floki.find(footer, "button[name=status], a"), &Floki.text/1) == ["Reopen", "Edit"]
-    end)
+    for label <- ["Flag", "Reopen"] do
+      assert [_] =
+               Floki.find(editor_doc, "#reservations button[title='#{label}'][value=open][aria-pressed=false] .hero-flag")
+    end
 
-    assert Floki.text(editor_doc) =~ "Reopen"
-    assert Floki.text(editor_doc) =~ "Flag"
+    assert_overview_redirect(patch(editor, action, status: "open"), params)
+    assert Reservations.get_reservation!(match.id).follow_up_status == :open
 
     cancelled_doc =
       get(editor, ~p"/reservations?#{%{q: cancelled.code}}")

@@ -46,7 +46,7 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
           ]) do
       assert Floki.attribute(card, "header rect.fill-blue-600", "data-row") == expected_rows
       assert Floki.attribute(card, "header [role=img] + a", "href") != []
-      assert Floki.text(Floki.find(card, "header a + span")) == "To do"
+      assert Floki.find(card, "header form:has(button[aria-pressed=true]) + [role=img]") != []
     end
 
     assert Floki.text(Floki.find(all_doc, "nav a[aria-current=page]")) =~ "All events"
