@@ -21,6 +21,7 @@ import "phoenix_html"
 import {Socket} from "phoenix"
 import {LiveSocket} from "phoenix_live_view"
 import topbar from "../vendor/topbar"
+import "./row_actions"
 
 let csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 let liveSocket = new LiveSocket("/live", Socket, {params: {_csrf_token: csrfToken}})
@@ -50,15 +51,28 @@ for (const tabs of document.querySelectorAll("[data-resource-tabs]")) {
 }
 
 document.addEventListener("click", (event) => {
+  const toggle = event.target.closest("button[data-table-expand]")
+  if (toggle) {
+    setRowExpanded(toggle, toggle.getAttribute("aria-expanded") !== "true")
+    return
+  }
+
   const control = event.target.closest("button[data-reservation-details]")
-  if (!control) return
+  if (control) {
+    const table = document.getElementById(control.getAttribute("aria-controls"))
+    const expanded = control.dataset.reservationDetails === "open"
 
-  const list = document.getElementById(control.getAttribute("aria-controls"))
-
-  for (const details of list.querySelectorAll("details")) {
-    details.open = control.dataset.reservationDetails === "open"
+    for (const toggle of table.querySelectorAll("button[data-table-expand]")) {
+      setRowExpanded(toggle, expanded)
+    }
   }
 })
+
+function setRowExpanded(toggle, expanded) {
+  const details = document.getElementById(toggle.getAttribute("aria-controls"))
+  details.hidden = !expanded
+  toggle.setAttribute("aria-expanded", String(expanded))
+}
 
 document.addEventListener("input", (event) => {
   if (!event.target.matches("[data-group-picker] input[type=search]")) return

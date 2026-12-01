@@ -238,7 +238,7 @@ defmodule SeatyReservationWeb.CoreComponents do
   attr :size, :atom, values: [:default, :compact, :icon], default: :default
   attr :action, :string, default: nil
   attr :method, :atom, values: [:post, :patch, :put, :delete], default: :post
-  attr :rest, :global, include: ~w(disabled form name value onclick)
+  attr :rest, :global, include: ~w(disabled form name value onclick popovertarget)
 
   slot :inner_block, required: true
 
@@ -653,78 +653,287 @@ defmodule SeatyReservationWeb.CoreComponents do
     """
   end
 
-  @doc ~S"""
-  Renders a table with generic styling.
+  attr :id, :string, required: true
+  attr :label, :string, required: true
 
-  ## Examples
+  slot :item, required: true do
+    attr :label, :string, required: true
+    attr :icon, :string, required: true
+    attr :href, :string
+    attr :action, :string
+    attr :method, :atom
+    attr :confirm, :string
+    attr :destructive, :boolean
+  end
 
-      <.table id="users" rows={@users}>
-        <:col :let={user} label="id"><%= user.id %></:col>
-        <:col :let={user} label="username"><%= user.username %></:col>
-      </.table>
+  def row_actions(assigns) do
+    {destructive, regular} = Enum.split_with(assigns.item, & &1[:destructive])
+    assigns = assign(assigns, regular: regular, destructive: destructive)
+
+    ~H"""
+    <.button
+      :if={@item != []}
+      id={"#{@id}-trigger"}
+      type="button"
+      variant={:tertiary}
+      size={:icon}
+      class="aria-expanded:bg-selected"
+      popovertarget={@id}
+      aria-controls={"#{@id}-items"}
+      aria-haspopup="menu"
+      aria-expanded="false"
+      aria-label={"More actions for #{@label}"}
+      title={"More actions for #{@label}"}
+      data-row-actions-trigger
+    >
+      <.icon name="hero-ellipsis-horizontal" class="h-5 w-5" />
+    </.button>
+    <div
+      :if={@item != []}
+      id={@id}
+      popover="auto"
+      data-row-actions
+      class="invisible fixed inset-auto m-0 w-max min-w-48 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface p-1 text-left whitespace-normal shadow-sm data-[positioned]:visible"
+    >
+      <div id={"#{@id}-heading"} class="border-b border-border px-2 py-2 text-compact font-medium text-text-secondary [overflow-wrap:anywhere]">
+        <%= @label %>
+      </div>
+      <div id={"#{@id}-items"} role="menu" aria-labelledby={"#{@id}-heading"} class="flex flex-col py-1">
+        <.row_action_item :for={item <- @regular} item={item} />
+        <div :if={@regular != [] && @destructive != []} role="separator" class="my-1 border-t border-border"></div>
+        <.row_action_item :for={item <- @destructive} item={item} />
+      </div>
+    </div>
+    """
+  end
+
+  defp row_action_item(assigns) do
+    variant = if assigns.item[:destructive], do: :destructive, else: :tertiary
+    assigns = assign(assigns, variant: variant)
+
+    ~H"""
+    <.link
+      :if={@item[:href]}
+      href={@item.href}
+      role="menuitem"
+      tabindex="-1"
+      class={[button_classes(@variant, :compact), "w-full !justify-start -outline-offset-2"]}
+    >
+      <.icon name={@item.icon} class="h-4 w-4 shrink-0" />
+      <%= @item.label %>
+    </.link>
+    <.button
+      :if={@item[:action]}
+      action={@item.action}
+      method={@item[:method] || :post}
+      variant={@variant}
+      size={:compact}
+      role="menuitem"
+      tabindex="-1"
+      class="w-full !justify-start text-left -outline-offset-2"
+      data-confirm={@item[:confirm]}
+    >
+      <.icon name={@item.icon} class="h-4 w-4 shrink-0" />
+      <%= @item.label %>
+    </.button>
+    """
+  end
+
+  attr :action, :string, required: true
+  attr :label, :string, required: true
+  attr :confirm, :string, required: true
+  slot :inner_block, required: true
+
+  def delete_section(assigns) do
+    ~H"""
+    <details class="group mt-8 rounded-lg border border-border bg-danger-surface p-6">
+      <summary
+        id="danger-zone-toggle"
+        class={[button_classes(:tertiary), "w-full !justify-between list-none [&::-webkit-details-marker]:hidden"]}
+        aria-controls="danger-zone-content"
+      >
+        <span class="inline-flex items-center gap-2 text-lg font-semibold text-danger">
+          <.icon name="hero-exclamation-triangle" class="h-5 w-5" />
+          Danger zone
+        </span>
+        <.icon name="hero-chevron-down" class="h-5 w-5 text-danger group-open:rotate-180" />
+      </summary>
+      <div id="danger-zone-content" class="mt-4">
+        <p class="mb-4 text-sm text-danger"><%= render_slot(@inner_block) %></p>
+        <.button action={@action} method={:delete} variant={:destructive_solid} data-confirm={@confirm}>
+          <%= @label %>
+        </.button>
+      </div>
+    </details>
+    """
+  end
+
+  slot :inner_block, required: true
+
+  def empty_state(assigns) do
+    ~H"""
+    <p class="rounded-lg border border-border bg-surface-muted px-4 py-3 text-sm text-text-secondary">
+      <%= render_slot(@inner_block) %>
+    </p>
+    """
+  end
+
+  @doc """
+  Renders an administrative listing. Pass `:details` with `:row_id` and
+  `:expand_label` to place a disclosure and a detail row in each row group.
   """
   attr :id, :string, required: true
+  attr :label, :string, default: nil, doc: "accessible name for the scrollable region"
+  attr :class, :string, default: nil
   attr :rows, :list, required: true
   attr :row_id, :any, default: nil, doc: "the function for generating the row id"
-  attr :scroll, :boolean, default: false, doc: "use full-width sizing and compact column spacing on small screens"
+  attr :scroll, :boolean, default: false, doc: "allow the table to shrink to its intrinsic minimum width"
   attr :row_click, :any, default: nil, doc: "the function for handling phx-click on each row"
+  attr :expand_label, :any, default: nil, doc: "the function for naming the disclosure for each mapped row"
 
   attr :row_item, :any,
     default: &Function.identity/1,
-    doc: "the function for mapping each row before calling the :col and :action slots"
+    doc: "the function for mapping each row before rendering its slots"
 
   slot :col, required: true do
     attr :label, :string
+    attr :numeric, :boolean
   end
 
   slot :action, doc: "the slot for showing user actions in the last table column"
+  slot :details, doc: "content for the detail row below the summary"
+  slot :empty, doc: "the message shown for an empty list"
 
   def table(assigns) do
+    stream? = match?(%Phoenix.LiveView.LiveStream{}, assigns.rows)
+
     assigns =
-      with %{rows: %Phoenix.LiveView.LiveStream{}} <- assigns do
-        assign(assigns, row_id: assigns.row_id || fn {id, _item} -> id end)
-      end
+      assign(assigns,
+        stream?: stream?,
+        row_id: assigns.row_id || if(stream?, do: fn {id, _item} -> id end),
+        expandable?: assigns.details != [],
+        colspan: length(assigns.col) + if(assigns.action == [], do: 1, else: 2)
+      )
 
     ~H"""
-    <div class="-mx-1 overflow-x-auto overflow-y-hidden px-1">
-      <table class={if(@scroll, do: "w-full", else: "w-[40rem] sm:w-full")}>
-        <thead class="text-sm text-left leading-6 text-zinc-500">
-          <tr>
-            <th :for={col <- @col} class={["p-0 pb-4 font-normal", if(@scroll, do: "pr-3 sm:pr-6", else: "pr-6")]}><%= col[:label] %></th>
-            <th :if={@action != [] || !@scroll} class="relative p-0 pb-4"><span class="sr-only"><%= gettext("Actions") %></span></th>
-          </tr>
-        </thead>
-        <tbody
-          id={@id}
-          phx-update={match?(%Phoenix.LiveView.LiveStream{}, @rows) && "stream"}
-          class="relative divide-y divide-zinc-100 border-t border-zinc-200 text-sm leading-6 text-zinc-700"
+    <div class={@class}>
+      <%= if @rows == [] && @empty != [] do %>
+        <.empty_state><%= render_slot(@empty) %></.empty_state>
+      <% else %>
+        <div
+          class="overflow-x-auto [container-type:inline-size] focus-visible:-outline-offset-2"
+          data-listing-table
+          role={@label && "region"}
+          aria-label={@label}
+          tabindex={@label && "0"}
         >
-          <tr :for={row <- @rows} id={@row_id && @row_id.(row)} class="group hover:bg-zinc-50">
-            <td
-              :for={{col, i} <- Enum.with_index(@col)}
-              phx-click={@row_click && @row_click.(row)}
-              class={["relative p-0", @row_click && "hover:cursor-pointer"]}
-            >
-              <div class={["block py-4", if(@scroll, do: "pr-3 sm:pr-6", else: "pr-6")]}>
-                <span class={["relative", i == 0 && "font-semibold text-zinc-900"]}>
-                  <%= render_slot(col, @row_item.(row)) %>
-                </span>
-              </div>
-            </td>
-            <td :if={@action != []} class="relative w-14 p-0">
-              <div class="relative whitespace-nowrap py-4 text-right text-sm font-medium">
-                <span
-                  :for={action <- @action}
-                  class="relative ml-4 inline-block"
+          <table
+            id={@expandable? && @id}
+            phx-update={@expandable? && @stream? && "stream"}
+            class={["w-full text-sm text-text", !@scroll && "min-w-[30rem]"]}
+          >
+            <thead id={"#{@id}-head"} class="bg-surface-muted text-left text-compact text-text-secondary">
+              <tr class="border-b border-border">
+                <th :if={@expandable?} scope="col" class="w-px px-2 py-2 sm:px-3">
+                  <span class="sr-only">Details</span>
+                </th>
+                <th
+                  :for={col <- @col}
+                  scope="col"
+                  class={["px-2 py-2 font-medium sm:px-3", col[:numeric] && "text-right"]}
                 >
-                  <%= render_slot(action, @row_item.(row)) %>
-                </span>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+                  <%= col[:label] %>
+                </th>
+                <th :if={@action != []} scope="col" class="w-px px-2 py-2 text-right font-medium sm:px-3">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <%= if @expandable? do %>
+              <tbody :for={row <- @rows} id={@row_id.(row)}>
+                <% item = @row_item.(row) %>
+                <.table_row
+                  id={"#{@row_id.(row)}-summary"}
+                  item={item}
+                  col={@col}
+                  action={@action}
+                  details_id={"#{@row_id.(row)}-details"}
+                  expand_label={@expand_label.(item)}
+                />
+                <tr id={"#{@row_id.(row)}-details"} hidden class="border-b border-border bg-surface-muted">
+                  <td colspan={@colspan} class="p-0">
+                    <div class="sticky left-0 max-w-[100cqw] px-3 py-4 sm:px-4">
+                      <%= render_slot(@details, item) %>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            <% else %>
+              <tbody id={@id} phx-update={@stream? && "stream"}>
+                <.table_row
+                  :for={row <- @rows}
+                  id={@row_id && @row_id.(row)}
+                  item={@row_item.(row)}
+                  click={@row_click && @row_click.(row)}
+                  col={@col}
+                  action={@action}
+                />
+              </tbody>
+            <% end %>
+          </table>
+        </div>
+      <% end %>
     </div>
+    """
+  end
+
+  defp table_row(assigns) do
+    assigns = assign_new(assigns, :click, fn -> nil end)
+    assigns = assign_new(assigns, :details_id, fn -> nil end)
+    assigns = assign_new(assigns, :expand_label, fn -> nil end)
+
+    ~H"""
+    <tr
+      id={@id}
+      class={[
+        "border-b border-border hover:bg-surface-hover",
+        @details_id && "[&:has([data-table-expand][aria-expanded=true])]:bg-selected"
+      ]}
+    >
+      <td :if={@details_id} class="px-2 sm:px-3">
+        <.button
+          type="button"
+          variant={:tertiary}
+          size={:icon}
+          class="group"
+          data-table-expand
+          aria-expanded="false"
+          aria-controls={@details_id}
+          aria-label={@expand_label}
+          title={@expand_label}
+        >
+          <.icon name="hero-chevron-right-mini" class="h-5 w-5 group-aria-expanded:rotate-90" />
+        </.button>
+      </td>
+      <td
+        :for={col <- @col}
+        phx-click={@click}
+        class={[
+          "px-2 sm:px-3",
+          col[:numeric] && "whitespace-nowrap text-right tabular-nums",
+          @click && "cursor-pointer"
+        ]}
+      >
+        <div class={["flex min-h-table-row items-center py-1", col[:numeric] && "justify-end"]}>
+          <div class="min-w-0"><%= render_slot(col, @item) %></div>
+        </div>
+      </td>
+      <td :if={@action != []} class="px-2 text-right sm:px-3">
+        <div class="flex min-h-table-row items-start justify-end gap-1 whitespace-nowrap py-2">
+          <%= render_slot(@action, @item) %>
+        </div>
+      </td>
+    </tr>
     """
   end
 

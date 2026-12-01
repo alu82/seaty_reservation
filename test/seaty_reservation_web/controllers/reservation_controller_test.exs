@@ -121,7 +121,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
           |> html_response(200)
           |> Floki.parse_document!()
 
-        assert Floki.attribute(document, "#reservations > li header dl a", "href") ==
+        assert Floki.attribute(document, "#reservations > tbody > tr:first-child > td:nth-child(3) a", "href") ==
                  Enum.map(expected, &~p"/reservations/#{&1}?token=#{&1.token}")
       end
     end
@@ -151,38 +151,33 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
           |> html_response(200)
           |> Floki.parse_document!()
 
-        assert [row] = Floki.find(doc, "#reservations > li")
+        assert [row, details] = Floki.find(doc, "#reservations > tbody > tr")
         assert Floki.text(row) =~ "Anna Müller"
         assert Floki.text(row) =~ booking.code
-        assert Floki.text(row) =~ "Please seat us near Berger."
-        assert Enum.map(Floki.find(row, "header dl dt"), &Floki.text/1) ==
-                 ["Prio", "Reservation Number", "Name", "Seats"]
+        refute Floki.text(row) =~ "Please seat us near Berger."
+        assert Floki.text(details) =~ "Please seat us near Berger."
+        assert Floki.text(details) =~ "Confirmed by phone.\nUse the side entrance."
+        assert Floki.text(details) =~ "anna@example.org"
+        assert Floki.attribute(row, "[role=img]", "aria-label") == ["Preferred row: 5"]
+        assert Floki.attribute(row, "rect.fill-blue-600", "data-row") == ["5"]
 
-        assert [_] = Floki.find(row, "details:not([open]) > summary")
-        assert Enum.map(Floki.find(row, "details dl:first-of-type dt"), &Floki.text/1) ==
-                 ["Created on", "E-Mail"]
-        assert Enum.map(Floki.find(row, "details dl:last-of-type dt"), &Floki.text/1) ==
-                 ["Comment", "Internal Comment"]
-        assert Floki.find(row, "details + a") != []
-        assert Floki.text(row) =~ "Confirmed by phone.\nUse the side entrance."
-        assert Floki.attribute(row, "header [role=img]", "aria-label") == ["Preferred row: 5"]
-        assert Floki.attribute(row, "header rect.fill-blue-600", "data-row") == ["5"]
-        assert Floki.text(row) =~ "anna@example.org"
-
-        assert Floki.attribute(row, "a", "href") ==
-                 [~p"/reservations/#{booking}?token=#{booking.token}", ~p"/reservations/#{booking}/edit?from_list=1&q=#{String.trim(query)}"]
+        assert Floki.attribute(row, "a:not([role=menuitem])", "href") ==
+                 [~p"/reservations/#{booking}?token=#{booking.token}"]
+        assert Floki.attribute(details, "a", "href") ==
+                 [~p"/reservations?#{%{event_id: first.id, q: String.trim(query)}}"]
+        assert Floki.attribute(row, "[role=menu] a[href*='/edit']", "href") ==
+                 [~p"/reservations/#{booking}/edit?from_list=1&q=#{String.trim(query)}"]
       end
 
       all = get(editor, ~p"/reservations?q=Berger") |> html_response(200) |> Floki.parse_document!()
-      assert length(Floki.find(all, "#reservations > li")) == 2
+      assert length(Floki.find(all, "#reservations > tbody")) == 2
 
       params = %{event_id: second.id, q: "Berger"}
       filtered = get(editor, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
-      assert [row] = Floki.find(filtered, "#reservations > li")
+      assert [row] = Floki.find(filtered, "#reservations > tbody > tr:first-child")
       assert Floki.text(row) =~ "Ben"
-      assert Floki.find(row, "header > div > div, header [role=img]") == []
-      assert Enum.map(Floki.find(row, "header dl dt"), &Floki.text/1) ==
-               ["Prio", "Reservation Number", "Name", "Seats"]
+      assert Floki.find(row, "[aria-label^='Preferred row']") == []
+      refute Floki.text(row) =~ second.code <> " ·"
 
       assert Floki.text(Floki.find(all, "#reservation-result-count")) |> String.trim() == "2 reservations shown"
       assert Floki.text(Floki.find(filtered, "#reservation-result-count")) |> String.trim() == "1 reservation shown"
@@ -203,15 +198,85 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert Floki.find(Floki.parse_document!(empty), "button[data-reservation-details]") == []
     end
 
+    test "renders one heading row and gives each disclosure its adjacent detail row", %{conn: conn} do
+      first = event_fixture(%{code: "MAT", datetime: ~N[2025-10-11 15:00:00]})
+      second = event_fixture(%{code: "MAT", datetime: ~N[2025-10-11 15:00:00]})
+      bookings = Enum.map([first, second], &reservation_fixture(%{"event_id" => &1.id}))
+      list = get(editor_conn(conn), ~p"/reservations") |> html_response(200) |> Floki.parse_document!()
+
+      assert [_] = Floki.find(list, "#reservations > thead > tr")
+      assert Enum.map(Floki.find(list, "#reservations th"), &(&1 |> Floki.text() |> String.trim())) ==
+               ["Details", "Priority", "Reservation code", "Name", "Seats", "Flags", "Actions"]
+      assert length(Floki.find(list, "#reservations th.text-right")) == 3
+
+      for booking <- bookings do
+        assert [row, details] = Floki.find(list, "#reservation-#{booking.id} > tr")
+        id = "reservation-#{booking.id}-details"
+        assert [toggle] = Floki.find(row, "button[data-table-expand][aria-expanded=false][aria-controls='#{id}']")
+        assert Floki.attribute(toggle, "aria-label") == ["Details for reservation #{booking.code}"]
+        assert Floki.attribute(details, "id") == [id]
+        assert [_] = Floki.find(list, "tr##{id}[hidden].bg-surface-muted > td[colspan=7]")
+        assert Enum.map(Floki.find(details, "dt"), &Floki.text/1) ==
+                 ["Created on", "Email", "Comment", "Internal comment", "Event"]
+        assert Floki.text(Floki.find(row, "td:nth-child(4)")) |> String.trim() == booking.name
+        assert Floki.text(details) =~ "MAT · 11.10.2025 15:00"
+        assert Floki.text(details) =~ "Event #{booking.event_id}"
+        assert Floki.attribute(details, "a[href^='/reservations?event_id=']", "href") ==
+                 [~p"/reservations?event_id=#{booking.event_id}"]
+        assert [_] = Floki.find(row, "a[href='/reservations/#{booking.id}/edit?from_list=1']")
+      end
+    end
+
     test "readers see reservation details without an edit action", %{conn: conn} do
       booking = reservation_fixture()
-      list = get(reader_conn(conn), ~p"/reservations") |> html_response(200) |> Floki.parse_document!()
+      list = get(reader_conn(conn), ~p"/reservations?event_id=#{booking.event_id}") |> html_response(200) |> Floki.parse_document!()
 
-      assert [row] = Floki.find(list, "#reservations > li")
-      assert Floki.attribute(row, "a", "href") == [~p"/reservations/#{booking}?token=#{booking.token}"]
-      assert Floki.text(row) =~ booking.contact
-      assert Floki.text(Floki.find(row, "header > div > div")) =~ booking.preferred_row
-      assert Floki.find(row, "header svg") == []
+      assert [row, details] = Floki.find(list, "#reservation-#{booking.id} > tr")
+      assert Floki.attribute(row, "a:not([role=menuitem])", "href") == [~p"/reservations/#{booking}?token=#{booking.token}"]
+      assert Floki.text(details) =~ booking.contact
+      assert Floki.text(Floki.find(row, "td:nth-child(6)")) =~ booking.preferred_row
+      assert Floki.find(row, "button[name=status], [aria-label^='Preferred row']") == []
+      assert Floki.attribute(row, "[role=menu] a", "href") ==
+               [~p"/reservations/#{booking}?token=#{booking.token}"]
+      assert Floki.find(row, "[role=menu] button, [role=menu] [role=separator]") == []
+    end
+
+    test "reservation menus offer editing and confirmed cancellation for eligible bookings", %{conn: conn} do
+      event = event_fixture()
+      active = reservation_fixture(%{"event_id" => event.id, "name" => "Active guest"})
+      cancelled = reservation_fixture(%{"event_id" => event.id, "name" => "Cancelled guest"})
+      {:ok, _} = SeatyReservation.Reservations.update_reservation(cancelled, %{seats: 0})
+
+      query = %{event_id: event.id, q: "guest"}
+      list_params = Map.put(query, :from_list, "1")
+      document =
+        get(editor_conn(conn), ~p"/reservations?#{query}")
+        |> html_response(200)
+        |> Floki.parse_document!()
+
+      for {booking, cancellable} <- [{active, true}, {cancelled, false}] do
+        menu_id = "reservation-#{booking.id}-actions"
+        assert [row] = Floki.find(document, "#reservation-#{booking.id}-summary")
+        assert Floki.attribute(row, "[role=menu] a[href*='/edit']", "href") ==
+                 [~p"/reservations/#{booking}/edit?#{list_params}"]
+        assert [_] = Floki.find(row, "button[popovertarget='#{menu_id}'][aria-haspopup=menu][aria-expanded=false]")
+        assert [_] = Floki.find(row, "##{menu_id}[popover=auto]")
+        assert Floki.find(row, "td:last-child > div > a, button[data-method=delete]") == []
+        assert (Floki.find(row, "[role=menu] [role=separator]") != []) == cancellable
+
+        cancel = Floki.find(row, "[role=menu] button.text-danger[data-method=patch]")
+        if cancellable do
+          assert [_] = cancel
+          assert Floki.attribute(cancel, "data-to") == [~p"/reservations/#{booking}/cancel?#{list_params}"]
+          assert Floki.attribute(cancel, "data-confirm") == ["Cancel Reservation: Are you sure?"]
+        else
+          assert cancel == []
+        end
+      end
+
+      reader = reader_conn(conn)
+      assert redirected_to(patch(reader, ~p"/reservations/#{active}/cancel")) == "/"
+      assert redirected_to(delete(reader, ~p"/reservations/#{active}")) == "/"
     end
   end
 
@@ -315,7 +380,11 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
         |> editor_conn()
         |> get(~p"/reservations/#{reservation}/edit")
 
-      assert html_response(conn, 200) =~ "Edit reservation"
+      page = html_response(conn, 200)
+      assert page =~ "Edit reservation"
+      document = Floki.parse_document!(page)
+      assert [_] = Floki.find(document, "details button[data-method=delete][data-to='/reservations/#{reservation.id}']")
+      assert Floki.attribute(document, "[data-method=delete]", "data-confirm") == ["Delete Reservation: Are you sure?"]
     end
   end
 

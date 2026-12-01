@@ -405,6 +405,7 @@ defmodule SeatyReservation.Reservations do
     query =
       from r in Reservation,
         join: e in assoc(r, :event),
+        preload: [event: {e, :production}],
         order_by: [asc: e.datetime, asc: e.id, desc: r.prio, asc: r.code]
 
     query = if event_id, do: from(r in query, where: r.event_id == ^event_id), else: query

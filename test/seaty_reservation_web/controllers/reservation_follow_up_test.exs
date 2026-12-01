@@ -41,9 +41,9 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     params = %{event_id: first_event.id, q: "Match", todo: "1"}
     reader = reader_conn(conn)
     reader_doc = get(reader, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
-    assert [card] = Floki.find(reader_doc, "#reservations > li")
-    assert Floki.find(card, "button[name=status], details + a") == []
-    assert Floki.find(card, "header [role=img][aria-label='To do'] .hero-flag-solid") != []
+    assert [row] = Floki.find(reader_doc, "#reservations > tbody > tr:first-child")
+    assert Floki.find(row, "button[name=status], a[href*='/edit']") == []
+    assert Floki.find(row, "[role=img][aria-label='To do'] .hero-flag-solid") != []
     assert Floki.text(reader_doc) =~ "To do (2)"
     assert Floki.attribute(reader_doc, "button[name=todo]", "aria-pressed") == ["true"]
 
@@ -53,7 +53,7 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
 
     assert controls == ["Filter reservations by event", "Search reservations", "Filter reservations by to-do status"]
 
-    refute Floki.text(card) =~ "Mark done"
+    refute Floki.text(row) =~ "Mark done"
     assert redirected_to(patch(reader, ~p"/reservations/#{match}/follow_up", status: "done")) == "/"
     assert redirected_to(patch(conn, ~p"/reservations/#{match}/follow_up", status: "done")) == "/users/log_in"
     assert Reservations.get_reservation!(match.id).follow_up_status == :open
@@ -84,9 +84,9 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
       |> html_response(200)
       |> Floki.parse_document!()
 
-    assert [card] = Floki.find(cancelled_doc, "#reservations > li")
-    assert card |> Floki.find("header > div > span:not([role])") |> Floki.text() == "Cancelled"
-    assert Floki.find(card, "button[name=status]") == []
+    assert [row] = Floki.find(cancelled_doc, "#reservations > tbody > tr:first-child")
+    assert row |> Floki.find("td:nth-child(6)") |> Floki.text() =~ "Cancelled"
+    assert Floki.find(row, "button[name=status]") == []
   end
 
   test "regular edits stay open and saving with completion is atomic", %{conn: conn} do

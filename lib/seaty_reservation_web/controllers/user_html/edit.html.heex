@@ -2,4 +2,13 @@
 
 <.user_form changeset={@changeset} action={~p"/users/#{@user}"} />
 
+<.delete_section
+  :if={Authorization.delete?(Authorization.can(@current_user.role), User)}
+  action={~p"/users/#{@user}"}
+  label="Delete user"
+  confirm="Delete this user? This cannot be undone."
+>
+  This permanently deletes the user account.
+</.delete_section>
+
 <.back navigate={~p"/users"}>Back to users</.back>

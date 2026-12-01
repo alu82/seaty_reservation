@@ -28,41 +28,38 @@
 
   <p class="mb-4 text-text-secondary tabular-nums">Available seats: <%= @available %></p>
 
-  <%= if @waiting != [] do %>
-    <.table id="waiting-list" rows={@waiting}>
-      <:col :let={entry} label="Name"><%= entry.name %></:col>
-      <:col :let={entry} label="Email"><%= entry.contact %></:col>
-      <:col :let={entry} label="Seats"><%= entry.seats %></:col>
-      <:col :let={entry} label="Waiting until"><%= format_datetime(entry.expires_at) %></:col>
-      <:col :let={entry} label="Balcony"><%= if entry.balcony_ok, do: "Yes", else: "No" %></:col>
-      <:col :let={entry} label="Comment">
-        <span class="whitespace-pre-wrap [overflow-wrap:anywhere]"><%= entry.comment %></span>
-      </:col>
-      <:action :if={@event.active && can_book_waitlist?(@current_user)} :let={entry}>
-        <.button
-          :if={entry.seats <= @available}
-          action={~p"/events/#{@event}/waiting-list/#{entry.id}/promote"}
-          variant={:tertiary}
-          size={:compact}
-        >
-          Create reservation
-        </.button>
-      </:action>
-      <:action :if={can_remove_waitlist?(@current_user)} :let={entry}>
-        <.button
-          action={~p"/events/#{@event}/waiting-list/#{entry.id}"}
-          method={:delete}
-          variant={:destructive}
-          size={:compact}
-          data-confirm="Remove this waiting list entry?"
-        >
-          Remove
-        </.button>
-      </:action>
-    </.table>
-  <% else %>
-    <p class="text-text-secondary">The waiting list is empty.</p>
-  <% end %>
+  <.table id="waiting-list" label="Waiting list" rows={@waiting}>
+    <:col :let={entry} label="Name"><%= entry.name %></:col>
+    <:col :let={entry} label="Email"><%= entry.contact %></:col>
+    <:col :let={entry} label="Seats" numeric><%= entry.seats %></:col>
+    <:col :let={entry} label="Waiting until"><%= format_datetime(entry.expires_at) %></:col>
+    <:col :let={entry} label="Balcony"><%= if entry.balcony_ok, do: "Yes", else: "No" %></:col>
+    <:col :let={entry} label="Comment">
+      <span class="whitespace-pre-wrap [overflow-wrap:anywhere]"><%= entry.comment %></span>
+    </:col>
+    <:action :if={@event.active && can_book_waitlist?(@current_user)} :let={entry}>
+      <.button
+        :if={entry.seats <= @available}
+        action={~p"/events/#{@event}/waiting-list/#{entry.id}/promote"}
+        variant={:tertiary}
+        size={:compact}
+      >
+        Create reservation
+      </.button>
+    </:action>
+    <:action :if={can_remove_waitlist?(@current_user)} :let={entry}>
+      <.button
+        action={~p"/events/#{@event}/waiting-list/#{entry.id}"}
+        method={:delete}
+        variant={:destructive}
+        size={:compact}
+        data-confirm="Remove this waiting list entry?"
+      >
+        Remove
+      </.button>
+    </:action>
+    <:empty>The waiting list is empty.</:empty>
+  </.table>
 </section>
 
 <section class="mt-8" aria-labelledby="allocations-heading">
@@ -88,48 +85,44 @@
     <.button type="submit" variant={:secondary}>Create allocation</.button>
   </.form>
 
-  <%= if @allocations != [] do %>
-    <.table
-      id="allocations"
-      rows={@allocations}
-      row_click={&JS.navigate(~p"/events/#{&1.event_id}/allocations/#{&1.id}")}
-    >
-      <:col :let={a} label="Date taken">
-        <.link navigate={~p"/events/#{a.event_id}/allocations/#{a.id}"} class={link_classes(:entity)}>
-          <%= format_datetime(a.inserted_at) %>
-        </.link>
-      </:col>
-      <:col :let={a} label="Up to date">
-        <%= if SeatyReservation.Allocations.is_up_to_date(a) do %>
-          <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
-        <% else %>
-          <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
-        <% end %>
-      </:col>
-      <:col :let={a} label="Fully allocated">
-        <%= if SeatyReservation.Allocations.fully_allocated?(a) do %>
-          <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
-        <% else %>
-          <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
-        <% end %>
-      </:col>
-      <:action :if={Authorization.delete?(permissions, Allocation)} :let={a}>
-        <.button
-          action={~p"/events/#{a.event_id}/allocations/#{a.id}"}
-          method={:delete}
-          variant={:destructive}
-          size={:compact}
-          data-confirm="Delete this allocation?"
-        >
-          Delete
-        </.button>
-      </:action>
-    </.table>
-  <% else %>
-    <p class="text-text-secondary">
-      No allocations yet.<%= if can_create_allocation, do: " Create one using the button above." %>
-    </p>
-  <% end %>
+  <.table
+    id="allocations"
+    label="Allocations"
+    rows={@allocations}
+    row_click={&JS.navigate(~p"/events/#{&1.event_id}/allocations/#{&1.id}")}
+  >
+    <:col :let={a} label="Date taken">
+      <.link navigate={~p"/events/#{a.event_id}/allocations/#{a.id}"} class={link_classes(:entity)}>
+        <%= format_datetime(a.inserted_at) %>
+      </.link>
+    </:col>
+    <:col :let={a} label="Up to date">
+      <%= if SeatyReservation.Allocations.is_up_to_date(a) do %>
+        <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
+      <% else %>
+        <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
+      <% end %>
+    </:col>
+    <:col :let={a} label="Fully allocated">
+      <%= if SeatyReservation.Allocations.fully_allocated?(a) do %>
+        <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
+      <% else %>
+        <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
+      <% end %>
+    </:col>
+    <:action :if={Authorization.delete?(permissions, Allocation)} :let={a}>
+      <.button
+        action={~p"/events/#{a.event_id}/allocations/#{a.id}"}
+        method={:delete}
+        variant={:destructive}
+        size={:compact}
+        data-confirm="Delete this allocation?"
+      >
+        Delete
+      </.button>
+    </:action>
+    <:empty>No allocations yet.<%= if can_create_allocation, do: " Create one using the button above." %></:empty>
+  </.table>
 </section>
 
 <.back navigate={~p"/events"}>Back to events</.back>

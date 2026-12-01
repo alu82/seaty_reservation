@@ -9,7 +9,13 @@ defmodule SeatyReservationWeb.ReservationHTML do
 
   defp can_create_group?(user), do: Authorization.can(user.role) |> Authorization.create?(ReservationGroup)
 
-  defp can_edit_reservation?(user), do: Authorization.can(user.role) |> Authorization.update?(Reservation)
+  defp reservation_event_labels(reservations) do
+    reservations
+    |> Enum.map(& &1.event)
+    |> Enum.uniq_by(& &1.id)
+    |> event_tab_labels()
+    |> Map.new(fn {event, label, subtitle} -> {event.id, {label, subtitle}} end)
+  end
 
   defp event_tab_labels(events) do
     show_productions = length(Enum.uniq_by(events, & &1.production_id)) > 1
@@ -78,7 +84,7 @@ defmodule SeatyReservationWeb.ReservationHTML do
     >
       <.row_indicator rows={@rows} class="h-6 w-12" />
     </span>
-    <div :if={@rows == []} class="max-w-40 text-sm text-zinc-700 [overflow-wrap:anywhere]">
+    <div :if={@rows == []} class="max-w-40 text-sm text-text-secondary [overflow-wrap:anywhere]">
       <span class="sr-only">Preferred row: </span><%= @value %>
     </div>
     """
@@ -90,7 +96,7 @@ defmodule SeatyReservationWeb.ReservationHTML do
   defp reservation_field(assigns) do
     ~H"""
     <div class="min-w-0">
-      <dt class="mb-1 text-xs font-medium text-zinc-600"><%= @label %></dt>
+      <dt class="mb-1 text-xs font-medium text-text-muted"><%= @label %></dt>
       <dd class="[overflow-wrap:anywhere]"><%= render_slot(@inner_block) %></dd>
     </div>
     """

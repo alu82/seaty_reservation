@@ -641,17 +641,21 @@ Align column headers with their corresponding content.
 
 Use tabular numerals for comparable numeric values.
 
+Use `CoreComponents.table/1` for staff listings. The `:numeric` column attribute aligns both the heading and values to the right. Give the table's scroll region a descriptive `label` so it can be reached by keyboard on narrow screens. Keep one set of columns across viewport sizes.
+
 ### Row Actions
 
-Frequently used actions remain directly accessible.
-
-Less frequently used actions may be placed in a contextual menu.
-
-Avoid repeating prominent solid buttons in every row.
+Use a single ellipsis button in the Actions column of each administrative resource listing. Entity links and status controls belong in their corresponding data columns.
 
 Only display actions the current user is authorized to perform.
 
 Use consistent action placement and styling across resource listings.
+
+Use `CoreComponents.row_actions/1` for contextual actions. Give each menu a stable record-specific ID and a visible record label. The horizontal ellipsis opens a surface-colored popover with a subtle border and shadow. Align its right edge with the trigger and keep it within the viewport. The popover opens above the trigger when space below is limited and stays visible over scrollable tables.
+
+Use 16 px icons and sentence-case labels for menu items. Place reservation cancellation after regular items, with a divider, danger-colored text, and its confirmation prompt. Put permanent deletion in the record's edit page using `CoreComponents.delete_section/1` and preserve the operation's confirmation prompt.
+
+Opening the menu focuses an item. Use Up, Down, Home, and End to move between items. Escape returns focus to the trigger. Tab and Shift+Tab close the menu and continue through the page. Outside click and action selection also close the menu.
 
 ### Empty States
 
@@ -667,6 +671,8 @@ Examples:
 Distinguish between an empty dataset and an empty filtered result.
 
 Provide an appropriate next action where useful and authorized.
+
+Use the table's `:empty` slot for controller-rendered listings. It uses the shared `empty_state/1` surface.
 
 ## 14. Production Listing
 
@@ -690,8 +696,8 @@ Preserve all existing production information.
 Where supported by existing functionality, provide:
 
 - Number of associated events
-- Direct access to associated events
-- Contextual edit and delete actions
+- An Events link in the row menu
+- Contextual edit actions
 
 Recommended columns:
 
@@ -705,11 +711,7 @@ Avoid aggregate statistics unless they provide meaningful operational value.
 
 ### Actions
 
-Where available, keep access to associated events directly accessible.
-
-Other actions, such as Edit and Delete, may use a contextual menu.
-
-Production deletion must clearly communicate its cascading consequences according to the existing domain rules.
+Put Events and Edit production in the contextual menu. Place deletion on the production edit page and explain its cascading consequences.
 
 Preserve all existing production functionality, authorization rules, and deletion safeguards.
 
@@ -819,11 +821,7 @@ Do not introduce large dashboard cards or decorative statistics.
 
 ### Event Actions
 
-Keep Reservations directly accessible.
-
-Other actions, such as Edit and Delete, may use a contextual menu.
-
-Preserve access to existing event detail, waiting-list, and allocation workflows.
+Put Reservations, Waiting list, Seat allocations, and Edit event in the contextual menu. Use the event entity link for details and the event edit page for deletion.
 
 ## 16. Reservation Listing
 
@@ -868,7 +866,7 @@ Recommended column order:
 
 Include additional existing columns where operationally necessary.
 
-Ensure the associated event remains identifiable when All events is selected.
+Show the associated event in expanded details when All events is selected. Keep the Name column limited to the guest's name.
 
 ### Collapsed State
 
@@ -911,11 +909,7 @@ Do not treat attention flags as mutually exclusive reservation lifecycle states 
 
 Reservation codes use standard entity link styling.
 
-Keep frequently used actions, particularly Edit, directly accessible where appropriate.
-
-Less frequently used actions may use a contextual menu.
-
-Preserve all existing authorization and cancellation or deletion safeguards.
+Put Edit reservation and eligible cancellation in the contextual menu. Put permanent deletion on the reservation edit page. Preserve authorization and confirmation safeguards for both operations.
 
 ### Implementation
 
@@ -933,6 +927,8 @@ Preserve existing:
 Pay particular attention to existing LiveView streams, DOM IDs, event handlers, and row updates.
 
 On mobile, use stacked or card-based representations where necessary.
+
+The reservation listing scrolls horizontally on narrow screens. Each disclosure controls a muted detail row immediately below its summary. The expanded fields fit the visible width of the scroll region and stack on mobile.
 
 ## 17. Seating Groups
 
@@ -961,6 +957,8 @@ Recommended columns:
 Group names use standard entity link styling.
 
 Ensure the associated event remains identifiable if groups from multiple events are displayed.
+
+Put Edit seating group in the contextual menu. Use the group editing page for deletion.
 
 ### Behavior
 

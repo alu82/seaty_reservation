@@ -9,24 +9,23 @@
   </:actions>
 </.page_header>
 
-<.table id="productions" rows={@productions} row_click={&JS.navigate(~p"/productions/#{&1}")}>
-  <:col :let={production} label="Name">
+<.table id="productions" label="Productions" rows={@productions} scroll>
+  <:col :let={{production, _count}} label="Name">
     <.link navigate={~p"/productions/#{production}"} class={link_classes(:entity)}>
       <%= production.name %>
     </.link>
   </:col>
-  <:action :if={Authorization.update?(permissions, Production)} :let={production}>
-    <.link navigate={~p"/productions/#{production}/edit"} class={button_classes(:tertiary, :compact)}>Edit</.link>
+  <:col :let={{_production, count}} label="Events" numeric><%= count %></:col>
+  <:action :let={{production, _count}}>
+    <.row_actions id={"production-#{production.id}-actions"} label={production.name}>
+      <:item href={~p"/events?production_id=#{production}"} icon="hero-calendar-days" label="Events" />
+      <:item
+        :if={Authorization.update?(permissions, Production)}
+        href={~p"/productions/#{production}/edit"}
+        icon="hero-pencil-square"
+        label="Edit production"
+      />
+    </.row_actions>
   </:action>
-  <:action :if={Authorization.delete?(permissions, Production)} :let={production}>
-    <.button
-      action={~p"/productions/#{production}"}
-      method={:delete}
-      variant={:destructive}
-      size={:compact}
-      data-confirm="Delete this production and all its events and reservations? This cannot be undone."
-    >
-      Delete
-    </.button>
-  </:action>
+  <:empty>No productions yet.</:empty>
 </.table>

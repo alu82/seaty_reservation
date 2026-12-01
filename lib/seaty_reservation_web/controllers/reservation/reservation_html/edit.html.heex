@@ -26,41 +26,13 @@
   </.button>
 </div>
 
-<div :if={Authorization.delete?(Authorization.can(@current_user.role), Reservation)} class="mt-8 rounded-lg border border-border bg-danger-surface p-6">
-  <h2>
-    <.button
-      id="danger-zone-toggle"
-      type="button"
-      variant={:tertiary}
-      class="group w-full !justify-between text-left"
-      aria-controls="danger-zone-content"
-      aria-expanded="false"
-      phx-click={
-        JS.toggle(to: "#danger-zone-content")
-        |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "#danger-zone-toggle")
-      }
-    >
-      <span class="inline-flex items-center gap-2 text-lg font-semibold text-danger">
-        <.icon name="hero-exclamation-triangle" class="h-5 w-5" />
-        Danger zone
-      </span>
-      <.icon name="hero-chevron-down" class="h-5 w-5 text-danger group-aria-expanded:rotate-180" />
-    </.button>
-  </h2>
-
-  <div id="danger-zone-content" class="hidden mt-4">
-    <p class="mb-4 text-sm text-danger">
-      Once you delete a reservation, there is no going back. Please be certain.
-    </p>
-    <.button
-      action={~p"/reservations/#{@reservation.id}"}
-      method={:delete}
-      variant={:destructive_solid}
-      data-confirm="Delete Reservation: Are you sure?"
-    >
-      Delete reservation
-    </.button>
-  </div>
-</div>
+<.delete_section
+  :if={Authorization.delete?(Authorization.can(@current_user.role), Reservation)}
+  action={~p"/reservations/#{@reservation}"}
+  label="Delete reservation"
+  confirm="Delete Reservation: Are you sure?"
+>
+  Once you delete a reservation, there is no going back. Please be certain.
+</.delete_section>
 
 <.back navigate={@return_path}>Back to reservations</.back>

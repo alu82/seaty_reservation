@@ -26,31 +26,31 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
                ["/productions", "/events", "/reservations", "/users/settings", "/users/log_out"]
     end
 
-    test "offers a record link to readers and confirmed row actions to editors", %{conn: conn} do
+    test "shows event counts and offers scoped events and authorized actions", %{conn: conn} do
       production = production_fixture()
+      {:ok, empty} = SeatyReservation.Productions.create_production(%{name: "No performances"})
+      event_fixture(%{production_id: production.id})
+      event_fixture(%{production_id: production.id})
+      event_fixture()
       path = ~p"/productions/#{production}"
+      events_path = ~p"/events?production_id=#{production}"
 
       for {staff, editable} <- [{reader_conn(conn), false}, {editor_conn(conn), true}] do
         document = staff |> get(~p"/productions") |> html_response(200) |> Floki.parse_document!()
         assert [entity] = Floki.find(document, "#productions a.text-interactive[href='#{path}']")
         assert String.trim(Floki.text(entity)) == production.name
+        assert [row] = Floki.find(document, "#productions tr:has(a[href='#{path}'])")
+        assert Floki.text(Floki.find(row, "td.tabular-nums")) |> String.trim() == "2"
+        assert [_] = Floki.find(row, "[role=menu] a[href='#{events_path}']")
+        assert [empty_row] = Floki.find(document, "#productions tr:has(a[href='/productions/#{empty.id}'])")
+        assert Floki.text(Floki.find(empty_row, "td.tabular-nums")) |> String.trim() == "0"
 
         assert Floki.find(document, "main header a[href='/productions/new'].bg-primary button") == []
         assert (Floki.find(document, "main header a[href='/productions/new'].bg-primary") != []) == editable
-        assert (Floki.find(document, "#productions a[href='#{path}/edit']") != []) == editable
+        assert (Floki.find(row, "[role=menu] a[href='#{path}/edit']") != []) == editable
 
-        delete = Floki.find(document, "#productions button[data-method=delete][data-to='#{path}']")
-
-        if editable do
-          assert [_] = delete
-          assert Floki.attribute(delete, "type") == ["button"]
-          assert Floki.attribute(delete, "data-confirm") ==
-                   ["Delete this production and all its events and reservations? This cannot be undone."]
-          assert [token] = Floki.attribute(delete, "data-csrf")
-          refute token == ""
-        else
-          assert delete == []
-        end
+        assert [_] = Floki.find(row, "button[popovertarget='production-#{production.id}-actions'] .hero-ellipsis-horizontal")
+        assert Floki.find(row, "td:last-child > div > a, button[data-method=delete]") == []
       end
     end
   end
@@ -151,7 +151,16 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> get(~p"/productions/#{production}/edit")
 
-      assert html_response(conn, 200) =~ "Edit production"
+      page = html_response(conn, 200)
+      assert page =~ "Edit production"
+      document = Floki.parse_document!(page)
+      path = ~p"/productions/#{production}"
+      assert [delete] = Floki.find(document, "details button[data-method=delete][data-to='#{path}']")
+      assert Floki.attribute(delete, "type") == ["button"]
+      assert Floki.attribute(delete, "data-confirm") ==
+               ["Delete this production and all its events and reservations? This cannot be undone."]
+      assert [token] = Floki.attribute(delete, "data-csrf")
+      refute token == ""
     end
   end
 

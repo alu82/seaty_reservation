@@ -7,7 +7,7 @@
   </:actions>
 </.page_header>
 
-<.table id="users" rows={@users} row_click={&JS.navigate(~p"/users/#{&1}")}>
+<.table id="users" label="Users" rows={@users} row_click={&JS.navigate(~p"/users/#{&1}")}>
   <:col :let={user} label="Email">
     <.link navigate={~p"/users/#{user}"} class={link_classes(:entity)}>
       <%= user.email %>
@@ -16,17 +16,9 @@
   <:col :let={user} label="Role"><%= user.role %></:col>
   <:col :let={user} label="Confirmed"><%= if user.confirmed_at, do: "Yes", else: "No" %></:col>
   <:action :let={user}>
-    <.link navigate={~p"/users/#{user}/edit"} class={button_classes(:tertiary, :compact)}>Edit</.link>
+    <.row_actions id={"user-#{user.id}-actions"} label={user.email}>
+      <:item href={~p"/users/#{user}/edit"} icon="hero-pencil-square" label="Edit user" />
+    </.row_actions>
   </:action>
-  <:action :let={user}>
-    <.button
-      action={~p"/users/#{user}"}
-      method={:delete}
-      variant={:destructive}
-      size={:compact}
-      data-confirm="Delete this user? This cannot be undone."
-    >
-      Delete
-    </.button>
-  </:action>
+  <:empty>No users yet.</:empty>
 </.table>

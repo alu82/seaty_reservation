@@ -17,6 +17,9 @@ defmodule SeatyReservationWeb.UserControllerTest do
       document = conn |> html_response(200) |> Floki.parse_document!()
       assert [heading] = Floki.find(document, "main header h1")
       assert heading |> Floki.text() |> String.trim() == "Users"
+      assert [_] = Floki.find(document, "#users [popovertarget] .hero-ellipsis-horizontal")
+      assert [_] = Floki.find(document, "#users [role=menu] a[href$='/edit']")
+      assert Floki.find(document, "#users td:last-child > div > a, #users [data-method=delete]") == []
     end
   end
 
@@ -64,7 +67,12 @@ defmodule SeatyReservationWeb.UserControllerTest do
         |> admin_conn()
         |> get(~p"/users/#{user}/edit")
 
-      assert html_response(conn, 200) =~ "Edit user"
+      page = html_response(conn, 200)
+      assert page =~ "Edit user"
+      document = Floki.parse_document!(page)
+      assert [_] = Floki.find(document, "details button[data-method=delete][data-to='/users/#{user.id}']")
+      assert Floki.attribute(document, "[data-method=delete]", "data-confirm") ==
+               ["Delete this user? This cannot be undone."]
     end
   end
 

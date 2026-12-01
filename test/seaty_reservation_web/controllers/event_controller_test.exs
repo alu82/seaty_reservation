@@ -11,7 +11,7 @@ defmodule SeatyReservationWeb.EventControllerTest do
   describe "index" do
     test "lists all events", %{conn: conn} do
       event = event_fixture(%{code: "ON"})
-      event_fixture(%{code: "OFF", waitlist_enabled: false})
+      other = event_fixture(%{code: "OFF", active: false, waitlist_enabled: false})
       reservation_fixture(%{"event_id" => event.id, "seats" => "3"})
       reservation_fixture(%{"event_id" => event.id, "seats" => "2"})
 
@@ -24,17 +24,31 @@ defmodule SeatyReservationWeb.EventControllerTest do
       document = Floki.parse_document!(page)
       assert [heading] = Floki.find(document, "main header h1")
       assert heading |> Floki.text() |> String.trim() == "Events"
-      headers = Enum.map(Floki.find(document, "thead th"), &(&1 |> Floki.text() |> String.trim()))
+      assert Enum.map(Floki.find(document, "thead th"), &(&1 |> Floki.text() |> String.trim())) ==
+               ["Event", "Total seats", "Reserved seats", "Status", "Actions"]
       refute page =~ "Total reserved seats"
 
-      event_details =
-        for row <- Floki.find(document, "#events tr"), into: %{} do
-          cells = Enum.map(Floki.find(row, "td"), &(&1 |> Floki.text() |> String.trim()))
-          columns = Map.new(Enum.zip(headers, cells))
-          {columns["Code"], {columns["Waiting list"], columns["Reserved seats"]}}
-        end
-
-      assert %{"ON" => {"Yes", "5"}, "OFF" => {"No", "0"}} = event_details
+      for {listed, reserved, status, waitlist} <- [
+            {event, "5", "Active", "Waiting list enabled"},
+            {other, "0", "Inactive", "Waiting list disabled"}
+          ] do
+        path = ~p"/events/#{listed}"
+        assert [row] = Floki.find(document, "#events tr:has(a[href='#{path}'])")
+        assert Floki.text(Floki.find(row, "td:first-child a")) =~ listed.code
+        assert Enum.map(Floki.find(row, "td.tabular-nums"), &(&1 |> Floki.text() |> String.trim())) ==
+                 [to_string(listed.total_seats), reserved]
+        assert Floki.text(Floki.find(row, "td:nth-child(4) span")) |> String.trim() == status
+        assert Floki.text(Floki.find(row, "td:nth-child(4) p")) |> String.trim() == waitlist
+        assert Floki.attribute(row, "[role=menu] a", "href") ==
+                 [
+                   ~p"/reservations?event_id=#{listed.id}",
+                   "#{path}#waiting-list-heading",
+                   "#{path}#allocations-heading",
+                   "#{path}/edit"
+                 ]
+        assert [_] = Floki.find(row, "button[popovertarget='event-#{listed.id}-actions'] .hero-ellipsis-horizontal")
+        assert Floki.find(row, "td:last-child > div > a, button[data-method=delete]") == []
+      end
     end
 
     test "production tabs scope the listing on the existing staff route", %{conn: conn} do
@@ -53,11 +67,19 @@ defmodule SeatyReservationWeb.EventControllerTest do
       assert tabs |> Floki.find("a[href='/events']") |> Floki.text() |> String.trim() == "All productions"
       assert Floki.attribute(page, "#events tr td:first-child a", "href") == [~p"/events/#{shown}"]
       assert Floki.find(page, "a[href='/events/new']") == []
+      assert Floki.attribute(page, "#events [role=menu] a", "href") ==
+               [
+                 ~p"/reservations?event_id=#{shown}",
+                 ~p"/events/#{shown}" <> "#waiting-list-heading",
+                 ~p"/events/#{shown}" <> "#allocations-heading"
+               ]
+      assert Floki.find(page, "#events [role=menu] button[data-method=delete], #events a[href='/events/#{shown.id}/edit']") == []
 
       all = get(reader, ~p"/events") |> html_response(200) |> Floki.parse_document!()
       assert Floki.attribute(all, "main nav a[aria-current=page]", "href") == [~p"/events"]
       assert Floki.attribute(all, "#events tr td:first-child a", "href") |> Enum.sort() ==
                Enum.sort([~p"/events/#{shown}", ~p"/events/#{hidden}"])
+      assert Floki.text(Floki.find(all, "#events td:first-child p")) =~ production.name
     end
   end
 
@@ -145,7 +167,12 @@ defmodule SeatyReservationWeb.EventControllerTest do
         |> editor_conn()
         |> get(~p"/events/#{event}/edit")
 
-      assert html_response(conn, 200) =~ "Edit event"
+      page = html_response(conn, 200)
+      assert page =~ "Edit event"
+      document = Floki.parse_document!(page)
+      assert [_] = Floki.find(document, "details button[data-method=delete][data-to='/events/#{event.id}']")
+      assert Floki.attribute(document, "[data-method=delete]", "data-confirm") ==
+               ["Delete this event and all its reservations? This cannot be undone."]
     end
   end
 

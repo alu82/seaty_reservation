@@ -5,7 +5,7 @@ defmodule SeatyReservationWeb.ProductionController do
   alias SeatyReservation.Productions.Production
 
   def index(conn, _params) do
-    productions = Productions.list_productions()
+    productions = Productions.list_productions_with_event_counts()
     render(conn, :index, productions: productions)
   end
 

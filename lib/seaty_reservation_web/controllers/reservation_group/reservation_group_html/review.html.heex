@@ -18,22 +18,22 @@
   <.section_header id="review-selected-heading">
     <%= if @review.dissolving, do: "Selected reservations", else: "Group members" %>
   </.section_header>
-  <.table scroll id="review-selected" rows={@review.selected}>
+  <.table scroll id="review-selected" label="Selected reservations" rows={@review.selected}>
     <:col :let={reservation} label="Code"><%= reservation.code %></:col>
     <:col :let={reservation} label="Name"><%= reservation.name %></:col>
-    <:col :let={reservation} label="Seats"><%= reservation.seats %></:col>
-    <:col :let={reservation} label="Current priority"><%= reservation.prio %></:col>
-    <:col :if={!@review.dissolving} label="Proposed priority"><%= @review.priority %></:col>
+    <:col :let={reservation} label="Seats" numeric><%= reservation.seats %></:col>
+    <:col :let={reservation} label="Current priority" numeric><%= reservation.prio %></:col>
+    <:col :if={!@review.dissolving} label="Proposed priority" numeric><%= @review.priority %></:col>
   </.table>
 </section>
 
 <section :if={@review.removed != []} class="mt-8" aria-labelledby="review-removed-heading">
   <.section_header id="review-removed-heading">Removed from group</.section_header>
-  <.table scroll id="review-removed" rows={@review.removed}>
+  <.table scroll id="review-removed" label="Removed from group" rows={@review.removed}>
     <:col :let={reservation} label="Code"><%= reservation.code %></:col>
     <:col :let={reservation} label="Name"><%= reservation.name %></:col>
-    <:col :let={reservation} label="Seats"><%= reservation.seats %></:col>
-    <:col :let={reservation} label="Priority"><%= reservation.prio %></:col>
+    <:col :let={reservation} label="Seats" numeric><%= reservation.seats %></:col>
+    <:col :let={reservation} label="Priority" numeric><%= reservation.prio %></:col>
   </.table>
 </section>
 

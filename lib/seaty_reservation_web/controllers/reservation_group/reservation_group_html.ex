@@ -3,14 +3,18 @@ defmodule SeatyReservationWeb.ReservationGroupHTML do
 
   import SeatyReservationWeb.Commons, only: [format_datetime: 1]
 
+  alias SeatyReservation.Authorization
+  alias SeatyReservation.Reservations.ReservationGroup
+
   attr :id, :string, required: true
+  attr :label, :string, required: true
   attr :reservations, :list, required: true
   attr :selected, :list, default: []
   attr :editable, :boolean, default: false
 
   defp bookings_table(assigns) do
     ~H"""
-    <.table scroll id={@id} rows={@reservations}>
+    <.table scroll id={@id} label={@label} rows={@reservations}>
       <:col :if={@editable} :let={reservation} label="In group">
         <input
           type="checkbox"
@@ -26,8 +30,9 @@ defmodule SeatyReservationWeb.ReservationGroupHTML do
       <:col :let={reservation} label="Comment">
         <div data-group-search-text class="min-w-[6rem] max-w-xs whitespace-pre-line [overflow-wrap:anywhere]"><%= reservation.comment %></div>
       </:col>
-      <:col :let={reservation} label="Seats"><%= reservation.seats %></:col>
-      <:col :let={reservation} label="Priority"><%= reservation.prio %></:col>
+      <:col :let={reservation} label="Seats" numeric><%= reservation.seats %></:col>
+      <:col :let={reservation} label="Priority" numeric><%= reservation.prio %></:col>
+      <:empty>No available reservations.</:empty>
     </.table>
     """
   end

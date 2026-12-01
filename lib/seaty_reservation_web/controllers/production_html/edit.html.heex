@@ -2,4 +2,13 @@
 
 <.production_form changeset={@changeset} action={~p"/productions/#{@production}"} />
 
+<.delete_section
+  :if={Authorization.delete?(Authorization.can(@current_user.role), Production)}
+  action={~p"/productions/#{@production}"}
+  label="Delete production"
+  confirm="Delete this production and all its events and reservations? This cannot be undone."
+>
+  Deleting this production also deletes all of its events and reservations.
+</.delete_section>
+
 <.back navigate={~p"/productions"}>Back to productions</.back>

@@ -17,13 +17,12 @@
 
   <section :if={@group} aria-labelledby="current-members-heading">
     <.section_header id="current-members-heading">Current members</.section_header>
-    <.bookings_table id="group-members" reservations={@members} selected={@selected} editable />
+    <.bookings_table id="group-members" label="Current members" reservations={@members} selected={@selected} editable />
   </section>
 
   <section aria-labelledby="available-reservations-heading">
     <.section_header id="available-reservations-heading">Available reservations</.section_header>
-    <.bookings_table :if={@available != []} id="available-reservations" reservations={@available} selected={@selected} editable />
-    <p :if={@available == []} class="text-text-secondary">No available reservations.</p>
+    <.bookings_table id="available-reservations" label="Available reservations" reservations={@available} selected={@selected} editable />
   </section>
 
   <.button type="submit">Review group</.button>
@@ -31,7 +30,7 @@
 
 <section :if={!@editable} aria-labelledby="group-members-heading">
   <.section_header id="group-members-heading">Current members</.section_header>
-  <.bookings_table id="group-members" reservations={@members} />
+  <.bookings_table id="group-members" label="Current members" reservations={@members} />
 </section>
 
 <section :if={@group && @editable} aria-labelledby="group-settings-heading" class="mt-8">
@@ -40,15 +39,15 @@
     <.input type="number" name="priority" label="Priority" value={List.first(@members) && hd(@members).prio} required />
     <.button type="submit" variant={:secondary}>Set priority</.button>
   </.form>
-
-  <.button
-    action={~p"/events/#{@event}/reservation_groups/#{@group}"}
-    method={:delete}
-    variant={:destructive}
-    data-confirm="Delete this group and keep its reservations?"
-  >
-    Delete group
-  </.button>
 </section>
+
+<.delete_section
+  :if={@group && @editable && Authorization.delete?(Authorization.can(@current_user.role), ReservationGroup)}
+  action={~p"/events/#{@event}/reservation_groups/#{@group}"}
+  label="Delete seating group"
+  confirm="Delete this group and keep its reservations?"
+>
+  Deleting this group keeps its reservations and their priorities.
+</.delete_section>
 
 <.back navigate={~p"/reservations?event_id=#{@event.id}"}>Back to reservations</.back>

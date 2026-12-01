@@ -21,6 +21,15 @@ defmodule SeatyReservation.Productions do
     Repo.all(Production)
   end
 
+  def list_productions_with_event_counts do
+    Repo.all(
+      from production in Production,
+        left_join: event in assoc(production, :events),
+        group_by: production.id,
+        select: {production, count(event.id)}
+    )
+  end
+
   @doc """
   Gets a single production.
 

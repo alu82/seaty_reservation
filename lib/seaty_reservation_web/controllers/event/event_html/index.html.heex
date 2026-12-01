@@ -20,37 +20,41 @@
   </:item>
 </.resource_tabs>
 
-<.table id="events" rows={@events} row_click={&JS.navigate(~p"/events/#{&1}")}>
-  <:col :let={event} label="Datetime">
-    <.link navigate={~p"/events/#{event}"} class={link_classes(:entity)}>
-      <%= format_datetime(event.datetime) %>
-    </.link>
+<.table id="events" label="Events" rows={@events} class="mt-4">
+  <:col :let={event} label="Event">
+    <div>
+      <.link navigate={~p"/events/#{event}"} class={link_classes(:entity)}>
+        <%= event.code %> · <%= format_datetime(event.datetime) %>
+      </.link>
+      <p class="text-compact text-text-secondary"><%= if event.production, do: event.production.name, else: "N/A" %></p>
+    </div>
   </:col>
-  <:col :let={event} label="Production">
-    <%= if event.production, do: event.production.name, else: "N/A" %>
+  <:col :let={event} label="Total seats" numeric><%= event.total_seats %></:col>
+  <:col :let={event} label="Reserved seats" numeric><%= Map.get(@reserved_seats, event.id, 0) %></:col>
+  <:col :let={event} label="Status">
+    <div>
+      <span class={["inline-flex items-center gap-1", event.active && "text-success", !event.active && "text-text-secondary"]}>
+        <.icon name={if event.active, do: "hero-check-circle", else: "hero-minus-circle"} class="h-4 w-4" />
+        <%= if event.active, do: "Active", else: "Inactive" %>
+      </span>
+      <p class="text-compact text-text-secondary">
+        <%= if event.waitlist_enabled, do: "Waiting list enabled", else: "Waiting list disabled" %>
+      </p>
+    </div>
   </:col>
-  <:col :let={event} label="Code"><%= event.code %></:col>
-  <:col :let={event} label="Seats"><%= event.total_seats %></:col>
-  <:col :let={event} label="Reserved seats"><%= Map.get(@reserved_seats, event.id, 0) %></:col>
-  <:col :let={event} label="Active"><%= if event.active, do: "Yes", else: "No" %></:col>
-  <:col :let={event} label="Waiting list"><%= if event.waitlist_enabled, do: "Yes", else: "No" %></:col>
   <:action :let={event}>
-    <.link href={~p"/reservations/?event_id=#{event}"} class={button_classes(:tertiary, :compact)}>
-      Reservations
-    </.link>
+    <% details_path = ~p"/events/#{event}" %>
+    <.row_actions id={"event-#{event.id}-actions"} label={"Event #{event.code} · #{format_datetime(event.datetime)}"}>
+      <:item href={~p"/reservations?event_id=#{event}"} icon="hero-ticket" label="Reservations" />
+      <:item href={"#{details_path}#waiting-list-heading"} icon="hero-clipboard-document-list" label="Waiting list" />
+      <:item href={"#{details_path}#allocations-heading"} icon="hero-squares-2x2" label="Seat allocations" />
+      <:item
+        :if={Authorization.update?(permissions, Event)}
+        href={~p"/events/#{event}/edit"}
+        icon="hero-pencil-square"
+        label="Edit event"
+      />
+    </.row_actions>
   </:action>
-  <:action :if={Authorization.update?(permissions, Event)} :let={event}>
-    <.link navigate={~p"/events/#{event}/edit"} class={button_classes(:tertiary, :compact)}>Edit</.link>
-  </:action>
-  <:action :if={Authorization.delete?(permissions, Event)} :let={event}>
-    <.button
-      action={~p"/events/#{event}"}
-      method={:delete}
-      variant={:destructive}
-      size={:compact}
-      data-confirm="Delete this event and all its reservations? This cannot be undone."
-    >
-      Delete
-    </.button>
-  </:action>
+  <:empty><%= if @production, do: "No events yet for this production.", else: "No events yet." %></:empty>
 </.table>
