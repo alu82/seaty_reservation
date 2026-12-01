@@ -15,7 +15,8 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
       for event <- [first, second] do
         bookings =
           for seats <- [2, 3] do
-            reservation_fixture(%{"event_id" => event.id, "seats" => seats})
+            preferred_row = if seats == 2, do: "2, 5, 10, 13", else: "11, 12"
+            reservation_fixture(%{"event_id" => event.id, "seats" => seats, "preferred_row" => preferred_row})
           end
 
         ids = Enum.map(bookings, &to_string(&1.id))
@@ -35,6 +36,19 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     assert reservations_at < groups_at
 
     all_doc = Floki.parse_document!(all)
+    badges = Floki.find(all_doc, "#reservations header > div > a")
+    assert Enum.map(badges, &(Floki.text(&1) |> String.trim())) == List.duplicate("Group 1", 4)
+    assert Floki.attribute(badges, "href") == [first_path, first_path, second_path, second_path]
+
+    for {card, expected_rows} <-
+          Enum.zip(Floki.find(all_doc, "#reservations > li"), [
+            ["2", "5", "10", "13"], ["11", "12"], ["2", "5", "10", "13"], ["11", "12"]
+          ]) do
+      assert Floki.attribute(card, "header rect.fill-blue-600", "data-row") == expected_rows
+      assert Floki.attribute(card, "header [role=img] + a", "href") != []
+      assert Floki.text(Floki.find(card, "header a + span")) == "To do"
+    end
+
     assert Floki.text(Floki.find(all_doc, "nav a[aria-current=page]")) =~ "All events"
     assert Floki.text(Floki.find(all_doc, "#groups")) =~ "MAT · 11.10.2025 15:00"
     assert Floki.text(Floki.find(all_doc, "#groups")) =~ "EVE · 11.10.2025 19:00"

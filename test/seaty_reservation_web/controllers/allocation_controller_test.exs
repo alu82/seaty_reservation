@@ -65,6 +65,16 @@ defmodule SeatyReservationWeb.AllocationControllerTest do
     assert html =~ ~r/<details[^>]*>\s*<summary[^>]*>Search details<\/summary>.*?Distance range 12.*?<\/details>/s
     assert html =~ "Unseated groups 1"
     assert html =~ "Try a different distance range."
+
+    doc = Floki.parse_document!(html)
+    balcony_diagrams = Floki.find(doc, "#tab-pane-0 svg:has(rect[data-row='10'])")
+    assert length(balcony_diagrams) == 4
+
+    for {diagram, row} <- Enum.zip(balcony_diagrams, 10..13) do
+      assert Floki.attribute(diagram, "rect", "data-row") == ["10", "11", "12", "13"]
+      assert Floki.attribute(diagram, "rect", "x") == ["6", "8", "10", "12"]
+      assert Floki.attribute(diagram, "rect.fill-blue-600", "data-row") == [to_string(row)]
+    end
   end
 
   test "a larger budget visits more states with the same distance range and row restrictions",

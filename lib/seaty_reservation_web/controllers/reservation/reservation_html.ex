@@ -1,9 +1,11 @@
 defmodule SeatyReservationWeb.ReservationHTML do
   use SeatyReservationWeb, :html
   import SeatyReservationWeb.Commons
+  import SeatyReservationWeb.AllocationComponents, only: [row_indicator: 1]
 
   alias SeatyReservation.Authorization
   alias SeatyReservation.Reservations.{Reservation, ReservationGroup}
+  alias SeatyReservation.Room
 
   defp can_create_group?(user), do: Authorization.can(user.role) |> Authorization.create?(ReservationGroup)
 
@@ -25,6 +27,38 @@ defmodule SeatyReservationWeb.ReservationHTML do
 
   defp field_text(value) when value in [nil, ""], do: "—"
   defp field_text(value), do: value
+
+  attr :value, :string, required: true
+
+  defp preferred_row_indicator(assigns) do
+    valid_rows = Room.rows()
+    parsed = assigns.value |> String.split(",") |> Enum.map(&Integer.parse(String.trim(&1)))
+
+    rows =
+      if Enum.all?(parsed, fn
+           {row, ""} -> Map.has_key?(valid_rows, row)
+           _ -> false
+         end),
+        do: Enum.map(parsed, &elem(&1, 0)),
+        else: []
+
+    assigns = assign(assigns, :rows, rows)
+
+    ~H"""
+    <span
+      :if={@rows != []}
+      class="inline-flex min-w-0 items-center"
+      role="img"
+      aria-label={"Preferred row: #{@value}"}
+      title={"Preferred row: #{@value}"}
+    >
+      <.row_indicator rows={@rows} class="h-6 w-12" />
+    </span>
+    <div :if={@rows == []} class="max-w-40 text-sm text-zinc-700 [overflow-wrap:anywhere]">
+      <span class="sr-only">Preferred row: </span><%= @value %>
+    </div>
+    """
+  end
 
   defp reservation_control_class(active) do
     [

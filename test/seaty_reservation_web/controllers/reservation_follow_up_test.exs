@@ -43,7 +43,7 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     reader_doc = get(reader, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
     assert [card] = Floki.find(reader_doc, "#reservations > li")
     assert Floki.find(card, "footer") == []
-    assert card |> Floki.find("header > span") |> Floki.text() == "To do"
+    assert card |> Floki.find("header > div > span:not([role])") |> Floki.text() == "To do"
     assert Floki.text(reader_doc) =~ "To do (2)"
     assert Floki.attribute(reader_doc, "button[name=todo]", "aria-pressed") == ["true"]
 
@@ -78,7 +78,7 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
       |> Floki.parse_document!()
 
     assert [card] = Floki.find(cancelled_doc, "#reservations > li")
-    assert card |> Floki.find("header > span") |> Floki.text() == "Cancelled"
+    assert card |> Floki.find("header > div > span:not([role])") |> Floki.text() == "Cancelled"
     assert Floki.find(card, "button[name=status]") == []
   end
 

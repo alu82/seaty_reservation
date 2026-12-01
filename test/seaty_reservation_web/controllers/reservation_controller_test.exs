@@ -94,7 +94,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       {:ok, _} =
         SeatyReservation.Reservations.update_reservation(booking, %{internal_comment: "Confirmed by phone.\nUse the side entrance."})
 
-      reservation_fixture(%{"event_id" => second.id, "name" => "Ben", "comment" => "With Berger"})
+      reservation_fixture(%{"event_id" => second.id, "name" => "Ben", "comment" => "With Berger", "preferred_row" => ""})
       editor = editor_conn(conn)
 
       for query <- ["  MÜLLER ", booking.code, "anna@example.org", "near berger", "BY PHONE"] do
@@ -111,11 +111,12 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
                  ["Prio", "Reservation Number", "Created on"]
 
         assert Enum.map(Floki.find(row, "div > dl dt"), &Floki.text/1) ==
-                 ["Seats", "Name", "E-Mail", "Group", "Preferred row"]
+                 ["Seats", "Name", "E-Mail"]
 
         assert Enum.map(Floki.find(row, "li > dl dt"), &Floki.text/1) == ["Comment", "Internal Comment"]
         assert Floki.text(row) =~ "Confirmed by phone.\nUse the side entrance."
-        assert Floki.text(row) =~ "Preferred row"
+        assert Floki.attribute(row, "header [role=img]", "aria-label") == ["Preferred row: 5"]
+        assert Floki.attribute(row, "header rect.fill-blue-600", "data-row") == ["5"]
         assert Floki.text(row) =~ "anna@example.org"
 
         assert Floki.attribute(row, "a", "href") ==
@@ -129,6 +130,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       filtered = get(editor, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
       assert [row] = Floki.find(filtered, "#reservations > li")
       assert Floki.text(row) =~ "Ben"
+      assert Floki.find(row, "header > div > div, header [role=img]") == []
       assert Enum.map(Floki.find(row, "header dl dt"), &Floki.text/1) ==
                ["Prio", "Reservation Number", "Created on"]
 
@@ -148,6 +150,8 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert [row] = Floki.find(list, "#reservations > li")
       assert Floki.attribute(row, "a", "href") == [~p"/reservations/#{booking}?token=#{booking.token}"]
       assert Floki.text(row) =~ booking.contact
+      assert Floki.text(Floki.find(row, "header > div > div")) =~ booking.preferred_row
+      assert Floki.find(row, "header svg") == []
     end
   end
 

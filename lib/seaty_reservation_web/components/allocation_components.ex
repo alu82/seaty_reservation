@@ -1,6 +1,8 @@
 defmodule SeatyReservationWeb.AllocationComponents do
   use Phoenix.Component
 
+  alias SeatyReservation.Room
+
   @reservation_colors [
     "bg-red-100",
     "bg-blue-100",
@@ -42,7 +44,7 @@ defmodule SeatyReservationWeb.AllocationComponents do
       <div class="px-2 py-3">
         <div class="flex items-center justify-center font-semibold text-slate-800 text-center">
           Row <%= @row_number %>
-          <.row_indicator row={@row_number} class="w-20 h-10" />
+          <.row_indicator rows={[@row_number]} class="w-20 h-10" />
         </div>
       </div>
       <div class="p-1">
@@ -111,21 +113,57 @@ defmodule SeatyReservationWeb.AllocationComponents do
     """
   end
 
+  attr :rows, :list, required: true
+  attr :class, :string, required: true
+
   def row_indicator(assigns) do
+    [{_, front}, {_, rear}, {_, balcony}] = Room.sections()
+    assigns =
+      assign(assigns,
+        front: Enum.map(front, &elem(&1, 0)),
+        rear: Enum.map(rear, &elem(&1, 0)),
+        balcony: Enum.map(balcony, &elem(&1, 0))
+      )
+
     ~H"""
-    <svg class={@class} viewBox="0 0 20 10" xmlns="http://www.w3.org/2000/svg">
-      <!-- upper row: 4 bars -->
-      <rect x="6" y="1" width="1" height="3" fill={row_color(@row, 1)} />
-      <rect x="8" y="1" width="1" height="3" fill={row_color(@row, 2)} />
-      <rect x="10" y="1" width="1" height="3" fill={row_color(@row, 3)} />
-      <rect x="12" y="1" width="1" height="3" fill={row_color(@row, 4)} />
-      <!-- lower row: 5 bars -->
-      <rect x="5" y="5" width="1" height="3" fill={row_color(@row, 5)} />
-      <rect x="7" y="5" width="1" height="3" fill={row_color(@row, 6)} />
-      <rect x="9" y="5" width="1" height="3" fill={row_color(@row, 7)} />
-      <rect x="11" y="5" width="1" height="3" fill={row_color(@row, 8)} />
-      <rect x="13" y="5" width="1" height="3" fill={row_color(@row, 9)} />
-    </svg>
+    <span class="inline-flex max-w-full flex-wrap justify-end" aria-hidden="true">
+      <svg
+        :if={Enum.any?(@rows, &(&1 in @front or &1 in @rear))}
+        class={@class}
+        viewBox="0 0 20 10"
+      >
+        <rect
+          :for={{row, index} <- Enum.with_index(@front)}
+          data-row={row}
+          x={6 + 2 * index}
+          y="1"
+          width="1"
+          height="3"
+          class={row_fill(row, @rows)}
+        />
+        <rect
+          :for={{row, index} <- Enum.with_index(@rear)}
+          data-row={row}
+          x={5 + 2 * index}
+          y="5"
+          width="1"
+          height="3"
+          class={row_fill(row, @rows)}
+        />
+      </svg>
+      <svg :if={Enum.any?(@rows, &(&1 in @balcony))} class={@class} viewBox="0 0 20 10">
+        <path d="M4 5.5v1l2 1h8l2-1v-1" fill="none" class="stroke-slate-400" />
+        <rect
+          :for={{row, index} <- Enum.with_index(@balcony)}
+          data-row={row}
+          x={6 + 2 * index}
+          y="2"
+          width="1"
+          height="3"
+          class={row_fill(row, @rows)}
+        />
+      </svg>
+    </span>
     """
   end
 
@@ -177,8 +215,8 @@ defmodule SeatyReservationWeb.AllocationComponents do
     """
   end
 
-  defp row_color(current_row, row) do
-    if current_row == row, do: "#2563eb", else: "#cbd5e1"
+  defp row_fill(row, selected_rows) do
+    if row in selected_rows, do: "fill-blue-600", else: "fill-slate-300"
   end
 
   @weekday_abbrs ["MO", "DI", "MI", "DO", "FR", "SA", "SO"]
