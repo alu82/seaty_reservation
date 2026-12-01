@@ -16,23 +16,25 @@ defmodule SeatyReservationWeb.ReservationGroupHTML do
     ~H"""
     <.table scroll id={@id} label={@label} rows={@reservations}>
       <:col :if={@editable} :let={reservation} label="In group">
-        <input
-          type="checkbox"
-          class={checkbox_classes()}
-          name="members[]"
-          value={reservation.id}
-          checked={to_string(reservation.id) in @selected}
-          aria-label={"Include #{reservation.code} in the group"}
-        />
+        <label class="inline-flex cursor-pointer items-center justify-center [@media(pointer:coarse)]:min-h-control-touch [@media(pointer:coarse)]:w-11">
+          <input
+            type="checkbox"
+            class={checkbox_classes()}
+            name="members[]"
+            value={reservation.id}
+            checked={to_string(reservation.id) in @selected}
+          />
+          <span class="sr-only">Include <%= reservation.code %> in the group</span>
+        </label>
       </:col>
-      <:col :let={reservation} label="Code"><span data-group-search-text><%= reservation.code %></span></:col>
+      <:col :let={reservation} label="Reservation code"><span data-group-search-text><%= reservation.code %></span></:col>
       <:col :let={reservation} label="Name"><span data-group-search-text><%= reservation.name %></span></:col>
       <:col :let={reservation} label="Comment">
         <div data-group-search-text class="min-w-[6rem] max-w-xs whitespace-pre-line [overflow-wrap:anywhere]"><%= reservation.comment %></div>
       </:col>
       <:col :let={reservation} label="Seats" numeric><%= reservation.seats %></:col>
       <:col :let={reservation} label="Priority" numeric><%= reservation.prio %></:col>
-      <:empty>No available reservations.</:empty>
+      <:empty>No reservations in this list.</:empty>
     </.table>
     """
   end

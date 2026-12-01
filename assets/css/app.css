@@ -3,6 +3,10 @@
 @import "tailwindcss/utilities";
 
 @layer base {
+  body {
+    --progress-color: theme("colors.interactive.DEFAULT");
+  }
+
   :focus-visible {
     @apply outline outline-2 outline-offset-2 outline-interactive;
   }

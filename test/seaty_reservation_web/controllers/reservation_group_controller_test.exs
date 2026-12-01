@@ -46,7 +46,7 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
           Enum.zip(Floki.find(all_doc, "#reservations > tbody > tr:first-child"), [
             ["2", "5", "10", "13"], ["11", "12"], ["2", "5", "10", "13"], ["11", "12"]
           ]) do
-      assert Floki.attribute(row, "rect.fill-blue-600", "data-row") == expected_rows
+      assert Floki.attribute(row, "rect.fill-interactive", "data-row") == expected_rows
       assert Floki.attribute(row, "[role=img] + a", "href") != []
       assert Floki.find(row, "form:has(button[aria-pressed=true]) + [role=img]") != []
     end
@@ -75,7 +75,7 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
 
     reader = reader_conn(conn)
     html = get(reader, ~p"/reservations?event_id=#{empty.id}") |> html_response(200)
-    assert html =~ "No groups yet for this event."
+    assert html =~ "No seating groups yet for this event."
     refute html =~ "Create seating group"
   end
 

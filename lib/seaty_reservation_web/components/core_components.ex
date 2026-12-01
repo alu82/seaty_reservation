@@ -50,7 +50,7 @@ defmodule SeatyReservationWeb.CoreComponents do
       data-cancel={JS.exec(@on_cancel, "phx-remove")}
       class="relative z-50 hidden"
     >
-      <div id={"#{@id}-bg"} class="bg-zinc-50/90 fixed inset-0 transition-opacity" aria-hidden="true" />
+      <div id={"#{@id}-bg"} class="bg-surface-muted/90 fixed inset-0 transition-opacity" aria-hidden="true" />
       <div
         class="fixed inset-0 overflow-y-auto"
         aria-labelledby={"#{@id}-title"}
@@ -66,7 +66,7 @@ defmodule SeatyReservationWeb.CoreComponents do
               phx-window-keydown={JS.exec("data-cancel", to: "##{@id}")}
               phx-key="escape"
               phx-click-away={JS.exec("data-cancel", to: "##{@id}")}
-              class="shadow-zinc-700/10 ring-zinc-700/10 relative hidden rounded-2xl bg-white p-14 shadow-lg ring-1 transition"
+              class="relative hidden rounded-lg bg-surface p-6 shadow-lg ring-1 ring-border transition sm:p-8"
             >
               <div class="absolute top-6 right-5">
                 <.button
@@ -112,10 +112,9 @@ defmodule SeatyReservationWeb.CoreComponents do
     <div
       :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
       id={@id}
-      phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
       role="alert"
       class={[
-        "fixed top-2 right-2 w-80 sm:w-96 z-50 rounded-lg p-3 pr-12 ring-1",
+        "fixed inset-x-2 top-2 z-50 rounded-lg p-3 pr-14 ring-1 sm:left-auto sm:w-96 [overflow-wrap:anywhere]",
         @kind == :info && "bg-success-surface text-success ring-success",
         @kind == :warning && "bg-warning-surface text-warning ring-warning",
         @kind == :error && "bg-danger-surface text-danger shadow-md ring-danger"
@@ -133,8 +132,9 @@ defmodule SeatyReservationWeb.CoreComponents do
         variant={:tertiary}
         size={:icon}
         class="absolute top-1 right-1"
-        aria-label={gettext("close")}
-        title={gettext("close")}
+        phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> JS.hide(to: "##{@id}")}
+        aria-label={gettext("Close message")}
+        title={gettext("Close message")}
       >
         <.icon name="hero-x-mark-solid" class="h-5 w-5" />
       </.button>
@@ -153,29 +153,30 @@ defmodule SeatyReservationWeb.CoreComponents do
 
   def flash_group(assigns) do
     ~H"""
-    <.flash kind={:info} title="Success!" flash={@flash} />
-    <.flash id="partial-allocation" kind={:warning} title="Partial allocation" flash={@flash} />
-    <.flash kind={:error} title="Error!" flash={@flash} />
+    <.flash id="flash-info" kind={:info} title={gettext("Success")} flash={@flash} />
+    <.flash id="flash-warning" kind={:warning} title="Partial allocation" flash={@flash} />
+    <.flash id="flash-error" kind={:error} title={gettext("Error")} flash={@flash} />
     <.flash
       id="client-error"
       kind={:error}
-      title="We can't find the internet"
+      title={gettext("Connection lost")}
       phx-disconnected={show(".phx-client-error #client-error")}
       phx-connected={hide("#client-error")}
       hidden
     >
-      Attempting to reconnect <.icon name="hero-arrow-path" class="ml-1 h-3 w-3 motion-safe:animate-spin" />
+      <%= gettext("Attempting to reconnect") %>
+      <.icon name="hero-arrow-path" class="ml-1 h-3 w-3 motion-safe:animate-spin" />
     </.flash>
 
     <.flash
       id="server-error"
       kind={:error}
-      title="Something went wrong!"
+      title={gettext("Something went wrong")}
       phx-disconnected={show(".phx-server-error #server-error")}
       phx-connected={hide("#server-error")}
       hidden
     >
-      Hang in there while we get back on track
+      <%= gettext("Attempting to reconnect") %>
       <.icon name="hero-arrow-path" class="ml-1 h-3 w-3 motion-safe:animate-spin" />
     </.flash>
     """
@@ -258,9 +259,6 @@ defmodule SeatyReservationWeb.CoreComponents do
     <% end %>
     """
   end
-
-  @doc "Returns the shared primary action classes for buttons and links."
-  def primary_button_classes, do: button_classes(:primary)
 
   @doc "Returns button styling for native controls and Phoenix links."
   def button_classes(variant, size \\ :default) do
@@ -377,7 +375,24 @@ defmodule SeatyReservationWeb.CoreComponents do
     |> input()
   end
 
-  def input(%{type: "checkbox", value: value} = assigns) do
+  def input(assigns) do
+    error_id = if assigns.id && assigns.errors != [], do: "#{assigns.id}-errors"
+    rest = assigns.rest
+
+    rest =
+      if error_id do
+        descriptions = [rest[:"aria-describedby"], error_id] |> Enum.reject(&is_nil/1)
+        Map.merge(rest, %{"aria-describedby": Enum.join(descriptions, " "), "aria-invalid": "true"})
+      else
+        rest
+      end
+
+    assigns
+    |> assign(error_id: error_id, rest: rest)
+    |> render_input()
+  end
+
+  defp render_input(%{type: "checkbox", value: value} = assigns) do
     assigns =
       assign_new(assigns, :checked, fn -> Phoenix.HTML.Form.normalize_value("checkbox", value) end)
 
@@ -396,12 +411,12 @@ defmodule SeatyReservationWeb.CoreComponents do
         />
         <%= @label %>
       </label>
-      <.error :for={msg <- @errors}><%= msg %></.error>
+      <.input_errors id={@error_id} errors={@errors} />
     </div>
     """
   end
 
-  def input(%{type: "select"} = assigns) do
+  defp render_input(%{type: "select"} = assigns) do
     ~H"""
     <div phx-feedback-for={@name}>
       <.label for={@id}><%= @label %></.label>
@@ -421,12 +436,12 @@ defmodule SeatyReservationWeb.CoreComponents do
         <option :if={@prompt} value=""><%= @prompt %></option>
         <%= Phoenix.HTML.Form.options_for_select(@options, @value) %>
       </select>
-      <.error :for={msg <- @errors}><%= msg %></.error>
+      <.input_errors id={@error_id} errors={@errors} />
     </div>
     """
   end
 
-  def input(%{type: "textarea"} = assigns) do
+  defp render_input(%{type: "textarea"} = assigns) do
     ~H"""
     <div phx-feedback-for={@name}>
       <.label for={@id}><%= @label %></.label>
@@ -442,13 +457,13 @@ defmodule SeatyReservationWeb.CoreComponents do
         ]}
         {@rest}
       ><%= Phoenix.HTML.Form.normalize_value("textarea", @value) %></textarea>
-      <.error :for={msg <- @errors}><%= msg %></.error>
+      <.input_errors id={@error_id} errors={@errors} />
     </div>
     """
   end
 
   # All other inputs text, datetime-local, url, password, etc. are handled here...
-  def input(assigns) do
+  defp render_input(assigns) do
     ~H"""
     <div phx-feedback-for={@name}>
       <.label for={@id}><%= @label %></.label>
@@ -466,6 +481,14 @@ defmodule SeatyReservationWeb.CoreComponents do
         ]}
         {@rest}
       />
+      <.input_errors id={@error_id} errors={@errors} />
+    </div>
+    """
+  end
+
+  defp input_errors(assigns) do
+    ~H"""
+    <div :if={@errors != []} id={@id}>
       <.error :for={msg <- @errors}><%= msg %></.error>
     </div>
     """
@@ -504,32 +527,7 @@ defmodule SeatyReservationWeb.CoreComponents do
     """
   end
 
-  @doc """
-  Renders a header with title.
-  """
-  attr :class, :string, default: nil
-
-  slot :inner_block, required: true
-  slot :subtitle
-  slot :actions
-
-  def header(assigns) do
-    ~H"""
-    <header class={[@actions != [] && "flex items-center justify-between gap-6", @class]}>
-      <div>
-        <h1 class="text-lg font-semibold leading-8 text-zinc-800">
-          <%= render_slot(@inner_block) %>
-        </h1>
-        <p :if={@subtitle != []} class="mt-2 text-sm leading-6 text-zinc-600">
-          <%= render_slot(@subtitle) %>
-        </p>
-      </div>
-      <div class="flex-none"><%= render_slot(@actions) %></div>
-    </header>
-    """
-  end
-
-  @doc "Renders an administrative page title, optional description, and page actions."
+  @doc "Renders a page title, optional description, and page actions."
   slot :inner_block, required: true
   slot :subtitle
   slot :actions
@@ -956,10 +954,10 @@ defmodule SeatyReservationWeb.CoreComponents do
   def list(assigns) do
     ~H"""
     <div class={unless(@compact, do: "mt-14")}>
-      <dl class={if(@compact, do: "divide-y divide-border", else: "-my-4 divide-y divide-zinc-100")}>
-        <div :for={item <- @item} class={["flex gap-4 text-sm leading-6 sm:gap-8", if(@compact, do: "py-2 first:pt-0 last:pb-0", else: "py-4")]}>
-          <dt class={["w-1/4 flex-none break-words", if(@compact, do: "text-text-secondary", else: "text-zinc-500")]}><%= item.title %></dt>
-          <dd class={if(@compact, do: "min-w-0 break-words text-text", else: "text-zinc-700")}><%= render_slot(item) %></dd>
+      <dl class="divide-y divide-border">
+        <div :for={item <- @item} class={["flex flex-col gap-1 text-sm leading-6 sm:flex-row sm:gap-8", if(@compact, do: "py-2 first:pt-0 last:pb-0", else: "py-4")]}>
+          <dt class="break-words text-text-secondary sm:w-1/4 sm:flex-none"><%= item.title %></dt>
+          <dd class="min-w-0 text-text [overflow-wrap:anywhere]"><%= render_slot(item) %></dd>
         </div>
       </dl>
     </div>
@@ -1105,39 +1103,23 @@ defmodule SeatyReservationWeb.CoreComponents do
 
   def faq(assigns) do
     ~H"""
-    <div class="mt-12 border-t border-zinc-200 pt-8">
-      <h3 class="text-lg font-medium text-zinc-900 mb-6">
-        <%= gettext("Häufig gestellte Fragen") %>
-      </h3>
-      <div class="space-y-4">
-        <div :for={{item, index} <- Enum.with_index(@item)} class="border border-zinc-200 rounded-lg">
-          <.button
-            id={"faq-question-#{index}"}
-            type="button"
-            variant={:tertiary}
-            class="group w-full !justify-between text-left"
-            phx-click={
-              JS.toggle(to: "#faq-answer-#{index}")
-              |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "#faq-question-#{index}")
-            }
-            aria-expanded="false"
-            aria-controls={"faq-answer-#{index}"}
-          >
+    <section class="mt-8 border-t border-border pt-8" aria-labelledby="faq-heading">
+      <.section_header id="faq-heading"><%= gettext("Häufig gestellte Fragen") %></.section_header>
+      <div class="space-y-2">
+        <details :for={item <- @item} class="group rounded-lg border border-border">
+          <summary class={[button_classes(:tertiary), "w-full !justify-between list-none text-left [&::-webkit-details-marker]:hidden"]}>
             <span><%= item.question %></span>
             <.icon
               name="hero-chevron-down-solid"
-              class="h-4 w-4 shrink-0 group-aria-expanded:rotate-180"
+              class="h-4 w-4 shrink-0 group-open:rotate-180"
             />
-          </.button>
-          <div
-            id={"faq-answer-#{index}"}
-            class="hidden px-4 pt-2 pb-3 text-sm text-zinc-600 leading-relaxed"
-          >
+          </summary>
+          <div class="px-3 pt-2 pb-3 text-sm leading-relaxed text-text-secondary">
             <%= render_slot(item) %>
           </div>
-        </div>
+        </details>
       </div>
-    </div>
+    </section>
     """
   end
 

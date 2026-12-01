@@ -168,7 +168,7 @@ defmodule SeatyReservationWeb.WaitlistControllerTest do
     assert Floki.find(page, "#waitlist-balcony-ok[checked]") == []
     assert Floki.text(page) =~ "Ich bin auch mit Plätzen auf der Empore einverstanden."
     assert Floki.text(page) =~ "Wie sind die Plätze auf der Empore?"
-    assert Floki.text(Floki.find(page, "[id^=faq-answer-]")) =~ "Auf der Empore stehen Tische etwas abseits des Hauptbereichs. Die Sicht auf die Bühne ist gut, ähnlich wie von den hinteren Plätzen im Saal."
+    assert Floki.text(Floki.find(page, "section[aria-labelledby=faq-heading] details")) =~ "Auf der Empore stehen Tische etwas abseits des Hauptbereichs. Die Sicht auf die Bühne ist gut, ähnlich wie von den hinteren Plätzen im Saal."
     refute Floki.text(Floki.find(page, "form")) =~ "Auf der Empore stehen Tische"
     refute Floki.text(page) =~ "Wenn zu wenige Plätze frei sind"
 
@@ -200,12 +200,24 @@ defmodule SeatyReservationWeb.WaitlistControllerTest do
 
     assert page =~ ~s(id="waiting-list")
     assert page =~ "Waiting list"
+    assert page =~ "Remaining capacity: 3"
+    assert Reservations.public_availability(event) == 0
     assert page =~ "Create reservation"
     assert page =~ "large@example.org"
     refute page =~ large_path
     assert page =~ medium_path
     assert page =~ small_path
-    refute html_response(get(reader_conn(conn), event_path), 200) =~ medium_path
+    reader_page = html_response(get(reader_conn(conn), event_path), 200)
+    refute reader_page =~ medium_path
+    refute reader_page =~ "Remove from waiting list"
+
+    document = Floki.parse_document!(page)
+    remove = "#waiting-entry-#{small.id}-actions button[role=menuitem][data-method=delete]"
+    assert Floki.attribute(document, remove, "data-confirm") == ["Remove this waiting list entry?"]
+
+    listing = staff |> get(~p"/events") |> html_response(200) |> Floki.parse_document!()
+    assert [row] = Floki.find(listing, "#events tr:has(a[href='#{event_path}'])")
+    refute Floki.text(row) =~ "Sold out"
 
     assert redirected_to(post(staff, medium_path)) == event_path
     refute html_response(get(staff, event_path), 200) =~ small_path

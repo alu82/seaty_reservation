@@ -19,10 +19,10 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
       document = conn |> html_response(200) |> Floki.parse_document!()
       assert [heading] = Floki.find(document, "main header h1")
       assert heading |> Floki.text() |> String.trim() == "Productions"
-      assert [_] = Floki.find(document, "html[lang=en] body > ul + header.bg-primary + main")
+      assert [_] = Floki.find(document, "html[lang=en] body > nav + header.bg-primary + main")
       assert [_] = Floki.find(document, "body > header a[href='/'] img[src='/images/logo.svg']")
 
-      assert Floki.find(document, "body > ul > li > a") |> Floki.attribute("href") ==
+      assert Floki.find(document, "body > nav > ul > li > a") |> Floki.attribute("href") ==
                ["/productions", "/events", "/reservations", "/users/settings", "/users/log_out"]
     end
 

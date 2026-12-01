@@ -11,6 +11,9 @@ defmodule SeatyReservationWeb.EventHTML do
 
   defp can_remove_waitlist?(user), do: Authorization.delete?(Authorization.can(user.role), Reservation)
 
+  defp occupancy_percent(_reserved, total) when total <= 0, do: 0
+  defp occupancy_percent(reserved, total), do: min(100, max(0, reserved * 100 / total))
+
   embed_templates "event_html/*"
 
   @doc """

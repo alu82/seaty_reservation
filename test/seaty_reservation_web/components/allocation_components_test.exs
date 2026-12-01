@@ -45,6 +45,17 @@ defmodule SeatyReservationWeb.AllocationComponentsTest do
            ]
   end
 
+  test "a saved assignment still shows its code when its reservation was deleted" do
+    document =
+      Phoenix.LiveViewTest.render_component(&AllocationComponents.reservations_table/1,
+        assigned: [%{name: nil, code: "R001"}]
+      )
+      |> Floki.parse_document!()
+
+    assert Floki.find(document, "tbody tr td") |> Enum.map(&Floki.text/1) ==
+             ["—", "—", "R001", "1"]
+  end
+
   describe "color_for_reservation/1" do
     test "reservations with same group get same color" do
       # Reservation 1: code R001, group 1

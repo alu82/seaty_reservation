@@ -48,7 +48,7 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     assert Floki.attribute(reader_doc, "button[name=todo]", "aria-pressed") == ["true"]
 
     controls =
-      Floki.find(reader_doc, "nav[aria-label], form[aria-label]")
+      Floki.find(reader_doc, "main nav[aria-label], main form[aria-label]")
       |> Floki.attribute("aria-label")
 
     assert controls == ["Filter reservations by event", "Search reservations", "Filter reservations by to-do status"]

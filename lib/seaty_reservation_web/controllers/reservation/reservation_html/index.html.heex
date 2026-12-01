@@ -246,7 +246,7 @@
       </.link>
     </:col>
     <:col :if={is_nil(@event)} :let={group} label="Event">
-      <.link href={~p"/reservations?event_id=#{group.event_id}"} class={link_classes(:navigation)}>
+      <.link href={~p"/reservations?event_id=#{group.event_id}"} class={link_classes(:inline)}>
         <%= group.event_code %> · <%= format_datetime(group.event_datetime) %>
       </.link>
     </:col>
@@ -262,6 +262,6 @@
         />
       </.row_actions>
     </:action>
-    <:empty><%= if @event, do: "No groups yet for this event.", else: "No groups yet." %></:empty>
+    <:empty><%= if @event, do: "No seating groups yet for this event.", else: "No seating groups yet." %></:empty>
   </.table>
 </section>

@@ -16,6 +16,9 @@ defmodule SeatyReservationWeb.AllocationControllerTest do
     event = event_fixture()
     conn = editor_conn(conn)
     html = conn |> get(~p"/events/#{event}") |> html_response(200)
+    document = Floki.parse_document!(html)
+    assert Floki.text(Floki.find(document, "label[for=allocation-distance-range]")) =~ "Distance range"
+    assert Floki.text(Floki.find(document, "label[for=allocation-search-budget]")) =~ "Search budget"
     assert html =~ ~r/name="distance_range"[^>]*>.*?<option selected value="8">/s
     assert html =~ ~r/name="search_budget"[^>]*>.*?<option selected value="10000">/s
 
@@ -76,7 +79,7 @@ defmodule SeatyReservationWeb.AllocationControllerTest do
     for {diagram, row} <- Enum.zip(balcony_diagrams, 10..13) do
       assert Floki.attribute(diagram, "rect", "data-row") == ["10", "11", "12", "13"]
       assert Floki.attribute(diagram, "rect", "x") == ["6", "8", "10", "12"]
-      assert Floki.attribute(diagram, "rect.fill-blue-600", "data-row") == [to_string(row)]
+      assert Floki.attribute(diagram, "rect.fill-interactive", "data-row") == [to_string(row)]
     end
   end
 

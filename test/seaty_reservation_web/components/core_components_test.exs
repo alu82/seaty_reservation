@@ -15,15 +15,34 @@ defmodule SeatyReservationWeb.CoreComponentsTest do
         label: "Performance",
         options: [{"Matinee", "matinee"}],
         value: "matinee",
-        errors: ["Choose another performance"]
+        errors: ["Choose another performance"],
+        "aria-describedby": "performance-help"
       )
       |> Floki.parse_document!()
 
     assert Floki.find(html, ~s(label[for="performance"])) |> Floki.text() |> String.trim() ==
              "Performance"
     assert [_] = Floki.find(html, "select#performance.border-danger option[selected]")
-    assert Floki.find(html, "select#performance + p.text-danger") |> Floki.text() =~
+    assert Floki.attribute(html, "#performance", "aria-describedby") ==
+             ["performance-help performance-errors"]
+    assert Floki.attribute(html, "#performance", "aria-invalid") == ["true"]
+    assert Floki.find(html, "select#performance + #performance-errors p.text-danger") |> Floki.text() =~
              "Choose another performance"
+  end
+
+  test "flash messages have unique IDs and a dedicated dismiss button" do
+    document =
+      render_component(&CoreComponents.flash_group/1,
+        flash: %{"info" => "Saved", "error" => "Check the form"}
+      )
+      |> Floki.parse_document!()
+
+    assert [info] = Floki.find(document, "#flash-info")
+    assert [error] = Floki.find(document, "#flash-error")
+    for flash <- [info, error] do
+      assert Floki.attribute(flash, "phx-click") == []
+      assert [_] = Floki.find(flash, "button[phx-click][aria-label]")
+    end
   end
 
   test "streamed tables keep row IDs and stream each summary and its details together" do

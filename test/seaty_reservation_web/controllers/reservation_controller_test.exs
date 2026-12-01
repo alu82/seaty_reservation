@@ -159,7 +159,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
         assert Floki.text(details) =~ "Confirmed by phone.\nUse the side entrance."
         assert Floki.text(details) =~ "anna@example.org"
         assert Floki.attribute(row, "[role=img]", "aria-label") == ["Preferred row: 5"]
-        assert Floki.attribute(row, "rect.fill-blue-600", "data-row") == ["5"]
+        assert Floki.attribute(row, "rect.fill-interactive", "data-row") == ["5"]
 
         assert Floki.attribute(row, "a:not([role=menuitem])", "href") ==
                  [~p"/reservations/#{booking}?token=#{booking.token}"]
@@ -307,6 +307,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
 
   test "explains the waiting list and gives a guest example in both languages", %{conn: conn} do
     german = html_response(get(conn, ~p"/reservations/new"), 200)
+    assert german =~ ~s(<html lang="de")
     assert german =~ "bei geöffneter Warteliste über das Formular für die gewünschte Anzahl eintragen"
     assert german =~ "Ihre bestehende Reservierungsnummer im Kommentarfeld"
     assert german =~ "wähle „Etwas spontan“"
@@ -318,6 +319,10 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
 
     assert english =~ "How long does my waiting-list entry stay active"
     assert english =~ "until 20 November 2027 at 16:00"
+    assert english =~ ~s(<html lang="en")
+    assert english =~ "Make a reservation"
+    assert english =~ "Frequently asked questions"
+    assert english =~ "Privacy policy"
   end
 
   describe "create reservation" do
@@ -348,7 +353,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       html = html_response(conn, 200)
       document = Floki.parse_document!(html)
 
-      assert Floki.text(Floki.find(document, "#event-select + p")) =~ "Darf nicht leer sein."
+      assert Floki.text(Floki.find(document, "#event-select-errors")) =~ "Darf nicht leer sein."
       assert html =~ "Ein Fehler ist aufgetreten."
     end
 
@@ -362,9 +367,9 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       document = Floki.parse_document!(html)
 
       for selector <- [
-            "#reservation_seats + p",
-            "#reservation_name + p",
-            "#reservation_contact + p"
+            "#reservation_seats-errors",
+            "#reservation_name-errors",
+            "#reservation_contact-errors"
           ] do
         assert Floki.text(Floki.find(document, selector)) =~ "Darf nicht leer sein."
       end

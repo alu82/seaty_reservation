@@ -17,20 +17,24 @@
     <%= if @event.production, do: @event.production.name, else: "N/A" %>
   </:item>
   <:item title="Code"><%= @event.code %></:item>
-  <:item title="Datetime"><%= format_datetime(@event.datetime) %></:item>
-  <:item title="Seats"><%= @event.total_seats %></:item>
-  <:item title="Active"><%= if @event.active, do: "Yes", else: "No" %></:item>
-  <:item title="Waiting list"><%= if @event.waitlist_enabled, do: "Yes", else: "No" %></:item>
+  <:item title="Date and time"><%= format_datetime(@event.datetime) %></:item>
+  <:item title="Total seats"><%= @event.total_seats %></:item>
+  <:item title="Status">
+    <span class={@event.active && "text-success"}><%= if @event.active, do: "Active", else: "Inactive" %></span>
+  </:item>
+  <:item title="Waiting list signup"><%= if @event.waitlist_enabled, do: "Enabled", else: "Disabled" %></:item>
 </.list>
 
 <section class="mt-8" aria-labelledby="waiting-list-heading">
   <.section_header id="waiting-list-heading">Waiting list</.section_header>
 
-  <p class="mb-4 text-text-secondary tabular-nums">Available seats: <%= @available %></p>
+  <p class="mb-4 text-text-secondary tabular-nums">Remaining capacity: <%= @available %></p>
 
   <.table id="waiting-list" label="Waiting list" rows={@waiting}>
     <:col :let={entry} label="Name"><%= entry.name %></:col>
-    <:col :let={entry} label="Email"><%= entry.contact %></:col>
+    <:col :let={entry} label="Email">
+      <span class="[overflow-wrap:anywhere]"><%= entry.contact %></span>
+    </:col>
     <:col :let={entry} label="Seats" numeric><%= entry.seats %></:col>
     <:col :let={entry} label="Waiting until"><%= format_datetime(entry.expires_at) %></:col>
     <:col :let={entry} label="Balcony"><%= if entry.balcony_ok, do: "Yes", else: "No" %></:col>
@@ -41,35 +45,37 @@
       <.button
         :if={entry.seats <= @available}
         action={~p"/events/#{@event}/waiting-list/#{entry.id}/promote"}
-        variant={:tertiary}
+        variant={:secondary}
         size={:compact}
       >
         Create reservation
       </.button>
     </:action>
     <:action :if={can_remove_waitlist?(@current_user)} :let={entry}>
-      <.button
-        action={~p"/events/#{@event}/waiting-list/#{entry.id}"}
-        method={:delete}
-        variant={:destructive}
-        size={:compact}
-        data-confirm="Remove this waiting list entry?"
-      >
-        Remove
-      </.button>
+      <.row_actions id={"waiting-entry-#{entry.id}-actions"} label={entry.name}>
+        <:item
+          action={~p"/events/#{@event}/waiting-list/#{entry.id}"}
+          method={:delete}
+          label="Remove from waiting list"
+          icon="hero-trash"
+          confirm="Remove this waiting list entry?"
+          destructive
+        />
+      </.row_actions>
     </:action>
     <:empty>The waiting list is empty.</:empty>
   </.table>
 </section>
 
 <section class="mt-8" aria-labelledby="allocations-heading">
-  <.section_header id="allocations-heading">Allocations</.section_header>
+  <.section_header id="allocations-heading">Seat allocations</.section_header>
 
   <% can_create_allocation = Authorization.create?(permissions, Allocation) %>
   <% settings = SeatyReservation.Allocations.search_settings() %>
   <.form :if={can_create_allocation} for={nil} action={~p"/events/#{@event.id}/allocations"} method="post" class="mb-4 flex flex-wrap items-end gap-3">
     <.input
       type="select"
+      id="allocation-distance-range"
       name="distance_range"
       label="Distance range"
       value={settings.default_distance_range}
@@ -77,6 +83,7 @@
     />
     <.input
       type="select"
+      id="allocation-search-budget"
       name="search_budget"
       label="Search budget"
       value={settings.default_search_budget}
@@ -87,11 +94,11 @@
 
   <.table
     id="allocations"
-    label="Allocations"
+    label="Seat allocations"
     rows={@allocations}
     row_click={&JS.navigate(~p"/events/#{&1.event_id}/allocations/#{&1.id}")}
   >
-    <:col :let={a} label="Date taken">
+    <:col :let={a} label="Created on">
       <.link navigate={~p"/events/#{a.event_id}/allocations/#{a.id}"} class={link_classes(:entity)}>
         <%= format_datetime(a.inserted_at) %>
       </.link>
@@ -111,15 +118,16 @@
       <% end %>
     </:col>
     <:action :if={Authorization.delete?(permissions, Allocation)} :let={a}>
-      <.button
-        action={~p"/events/#{a.event_id}/allocations/#{a.id}"}
-        method={:delete}
-        variant={:destructive}
-        size={:compact}
-        data-confirm="Delete this allocation?"
-      >
-        Delete
-      </.button>
+      <.row_actions id={"allocation-#{a.id}-actions"} label={"Allocation · #{format_datetime(a.inserted_at)}"}>
+        <:item
+          action={~p"/events/#{a.event_id}/allocations/#{a.id}"}
+          method={:delete}
+          label="Delete allocation"
+          icon="hero-trash"
+          confirm="Delete this allocation?"
+          destructive
+        />
+      </.row_actions>
     </:action>
     <:empty>No allocations yet.<%= if can_create_allocation, do: " Create one using the button above." %></:empty>
   </.table>

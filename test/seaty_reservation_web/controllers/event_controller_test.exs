@@ -11,9 +11,11 @@ defmodule SeatyReservationWeb.EventControllerTest do
   describe "index" do
     test "lists all events", %{conn: conn} do
       event = event_fixture(%{code: "ON"})
-      other = event_fixture(%{code: "OFF", active: false, waitlist_enabled: false})
+      other = event_fixture(%{code: "OFF", active: false, waitlist_enabled: false, total_seats: 0})
+      full = event_fixture(%{code: "FULL", total_seats: 2})
       reservation_fixture(%{"event_id" => event.id, "seats" => "3"})
       reservation_fixture(%{"event_id" => event.id, "seats" => "2"})
+      reservation_fixture(%{"event_id" => full.id, "seats" => "2"})
 
       conn =
         conn
@@ -25,20 +27,24 @@ defmodule SeatyReservationWeb.EventControllerTest do
       assert [heading] = Floki.find(document, "main header h1")
       assert heading |> Floki.text() |> String.trim() == "Events"
       assert Enum.map(Floki.find(document, "thead th"), &(&1 |> Floki.text() |> String.trim())) ==
-               ["Event", "Total seats", "Reserved seats", "Status", "Actions"]
+               ["Event", "Occupancy", "Remaining capacity", "Status", "Actions"]
       refute page =~ "Total reserved seats"
 
-      for {listed, reserved, status, waitlist} <- [
-            {event, "5", "Active", "Waiting list enabled"},
-            {other, "0", "Inactive", "Waiting list disabled"}
+      for {listed, reserved, status, waitlist, sold_out?} <- [
+            {event, 5, "Active", "Waiting list enabled", false},
+            {other, 0, "Inactive", "Waiting list disabled", false},
+            {full, 2, "Active", "Waiting list enabled", true}
           ] do
         path = ~p"/events/#{listed}"
         assert [row] = Floki.find(document, "#events tr:has(a[href='#{path}'])")
         assert Floki.text(Floki.find(row, "td:first-child a")) =~ listed.code
-        assert Enum.map(Floki.find(row, "td.tabular-nums"), &(&1 |> Floki.text() |> String.trim())) ==
-                 [to_string(listed.total_seats), reserved]
-        assert Floki.text(Floki.find(row, "td:nth-child(4) span")) |> String.trim() == status
-        assert Floki.text(Floki.find(row, "td:nth-child(4) p")) |> String.trim() == waitlist
+        assert Floki.text(Floki.find(row, "figcaption")) =~ "#{reserved} reserved seats"
+        assert Floki.text(Floki.find(row, "figcaption")) =~ "#{listed.total_seats} total seats"
+        assert Floki.text(Floki.find(row, "td:nth-child(3)")) |> String.trim() ==
+                 to_string(listed.total_seats - reserved)
+        assert Floki.text(Floki.find(row, "td:nth-child(4) span.inline-flex")) |> String.trim() == status
+        assert Floki.text(Floki.find(row, "td:nth-child(4) p:first-of-type")) |> String.trim() == waitlist
+        assert (Floki.text(row) =~ "Sold out") == sold_out?
         assert Floki.attribute(row, "[role=menu] a", "href") ==
                  [
                    ~p"/reservations?event_id=#{listed.id}",
@@ -101,13 +107,13 @@ defmodule SeatyReservationWeb.EventControllerTest do
 
     edit_page = html_response(get(staff, ~p"/events/#{event}/edit"), 200)
     document = Floki.parse_document!(edit_page)
-    for field <- ["active", "waitlist_enabled"] do
+    for {field, labels} <- [{"active", ["Yes", "No"]}, {"waitlist_enabled", ["Enabled", "Disabled"]}] do
       options = Floki.find(document, "#event_#{field} option")
-      assert Enum.map(options, &Floki.text/1) == ["Yes", "No"]
-      assert Floki.text(Floki.find(options, "option[selected]")) == "Yes"
+      assert Enum.map(options, &Floki.text/1) == labels
+      assert Floki.text(Floki.find(options, "option[selected]")) == hd(labels)
     end
     label = document |> Floki.find("label[for=event_waitlist_enabled]") |> Floki.text()
-    assert String.trim(label) == "Waiting list"
+    assert String.trim(label) == "Waiting list signup"
 
     assert redirected_to(patch(staff, ~p"/events/#{event}", event: %{waitlist_enabled: "false"})) ==
              ~p"/events/#{event}"
@@ -122,8 +128,8 @@ defmodule SeatyReservationWeb.EventControllerTest do
         {label, value}
       end
 
-    assert statuses["Active"] == "Yes"
-    assert statuses["Waiting list"] == "No"
+    assert statuses["Status"] == "Active"
+    assert statuses["Waiting list signup"] == "Disabled"
 
     assert redirected_to(patch(staff, ~p"/events/#{event}", event: %{waitlist_enabled: "true"})) ==
              ~p"/events/#{event}"

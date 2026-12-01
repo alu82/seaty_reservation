@@ -23,14 +23,27 @@
 <.table id="events" label="Events" rows={@events} class="mt-4">
   <:col :let={event} label="Event">
     <div>
-      <.link navigate={~p"/events/#{event}"} class={link_classes(:entity)}>
+      <.link navigate={~p"/events/#{event}"} class={[link_classes(:entity), "whitespace-nowrap"]}>
         <%= event.code %> · <%= format_datetime(event.datetime) %>
       </.link>
       <p class="text-compact text-text-secondary"><%= if event.production, do: event.production.name, else: "N/A" %></p>
     </div>
   </:col>
-  <:col :let={event} label="Total seats" numeric><%= event.total_seats %></:col>
-  <:col :let={event} label="Reserved seats" numeric><%= Map.get(@reserved_seats, event.id, 0) %></:col>
+  <:col :let={event} label="Occupancy" numeric>
+    <% reserved = Map.get(@reserved_seats, event.id, 0) %>
+    <figure class="w-24">
+      <figcaption>
+        <%= reserved %><span class="sr-only"> reserved seats</span> /
+        <%= event.total_seats %><span class="sr-only"> total seats</span>
+      </figcaption>
+      <div aria-hidden="true" class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-hover">
+        <div class="h-full rounded-full bg-interactive" style={"width: #{occupancy_percent(reserved, event.total_seats)}%"}></div>
+      </div>
+    </figure>
+  </:col>
+  <:col :let={event} label="Remaining capacity" numeric>
+    <%= max(0, event.total_seats - Map.get(@reserved_seats, event.id, 0)) %>
+  </:col>
   <:col :let={event} label="Status">
     <div>
       <span class={["inline-flex items-center gap-1", event.active && "text-success", !event.active && "text-text-secondary"]}>
@@ -39,6 +52,9 @@
       </span>
       <p class="text-compact text-text-secondary">
         <%= if event.waitlist_enabled, do: "Waiting list enabled", else: "Waiting list disabled" %>
+      </p>
+      <p :if={event.total_seats > 0 && Map.get(@reserved_seats, event.id, 0) >= event.total_seats} class="text-compact font-medium text-warning">
+        Sold out
       </p>
     </div>
   </:col>

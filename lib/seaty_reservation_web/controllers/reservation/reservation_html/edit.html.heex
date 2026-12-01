@@ -14,7 +14,7 @@
     </span>
   </.section_header>
   <p class="mb-4 text-sm text-warning">
-    Cancel this reservation. The seats and prio will be set to 0 and marked as "storniert". A confirmation mail is sent.
+    Cancelling sets the seat count and priority to zero, marks the reservation as cancelled, and sends a cancellation email.
   </p>
   <.button
     action={~p"/reservations/#{@reservation.id}/cancel?#{@list_params}"}

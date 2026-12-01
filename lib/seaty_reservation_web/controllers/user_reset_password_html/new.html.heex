@@ -1,11 +1,11 @@
 <div class="mx-auto max-w-sm">
-  <.header class="text-center">
+  <.page_header>
     Forgot your password?
     <:subtitle>We'll send a password reset link to your inbox</:subtitle>
-  </.header>
+  </.page_header>
 
-  <.simple_form :let={f} for={@conn.params["user"]} as={:user} action={~p"/users/reset_password"}>
-    <.input field={f[:email]} type="email" placeholder="Email" required />
+  <.simple_form compact :let={f} for={@conn.params["user"]} as={:user} action={~p"/users/reset_password"}>
+    <.input field={f[:email]} type="email" label="Email" autocomplete="email" required />
     <:actions>
       <.button phx-disable-with="Sending..." class="w-full">
         Send password reset instructions

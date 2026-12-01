@@ -4,7 +4,7 @@
   <.section_header id="email-settings-heading">Email address</.section_header>
   <.simple_form compact :let={f} for={@email_changeset} action={~p"/users/settings"} id="update_email">
     <.error :if={@email_changeset.action}>
-      Oops, something went wrong! Please check the errors below.
+      Check the highlighted fields and try again.
     </.error>
 
     <input type="hidden" name="action" value="update_email" />
@@ -34,7 +34,7 @@
     id="update_password"
   >
     <.error :if={@password_changeset.action}>
-      Oops, something went wrong! Please check the errors below.
+      Check the highlighted fields and try again.
     </.error>
 
     <input type="hidden" name="action" value="update_password" />

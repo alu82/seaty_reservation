@@ -1,6 +1,6 @@
 <.simple_form compact :let={f} for={@changeset} action={@action}>
   <.error :if={@changeset.action}>
-    Oops, something went wrong! Please check the errors below.
+    Check the highlighted fields and try again.
   </.error>
   <.input
     field={f[:production_id]}
@@ -10,14 +10,14 @@
     prompt="Select a production"
   />
   <.input field={f[:code]} type="text" label="Code" required />
-  <.input field={f[:datetime]} type="datetime-local" label="Datetime" />
-  <.input field={f[:total_seats]} type="number" label="Seats" />
+  <.input field={f[:datetime]} type="datetime-local" label="Date and time" />
+  <.input field={f[:total_seats]} type="number" label="Total seats" />
   <.input field={f[:active]} type="select" label="Active" options={[{"Yes", true}, {"No", false}]} />
   <.input
     field={f[:waitlist_enabled]}
     type="select"
-    label="Waiting list"
-    options={[{"Yes", true}, {"No", false}]}
+    label="Waiting list signup"
+    options={[{"Enabled", true}, {"Disabled", false}]}
   />
   <:actions>
     <.button type="submit">Save event</.button>

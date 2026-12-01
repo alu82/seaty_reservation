@@ -109,7 +109,7 @@ defmodule SeatyReservationWeb.UserResetPasswordControllerTest do
           }
         })
 
-      assert html_response(conn, 200) =~ "something went wrong"
+      assert html_response(conn, 200) =~ "Check the highlighted fields and try again."
     end
 
     test "does not reset password with invalid token", %{conn: conn} do

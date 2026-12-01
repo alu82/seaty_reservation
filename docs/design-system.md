@@ -2,18 +2,7 @@
 
 ## 1. Document Status
 
-This document defines the target design system for SeatyReservation.
-
-The existing application is being progressively migrated to this design system. Not all components, design tokens, and interaction patterns described here have been implemented yet.
-
-When implementing changes:
-
-- Inspect the current implementation before making modifications.
-- Follow the target design system for new and refactored components.
-- Migrate existing components incrementally.
-- Do not refactor unrelated components solely to achieve immediate compliance.
-- Preserve existing functionality throughout the migration.
-- Update this document when justified implementation decisions change the target design system.
+The application-wide UI consistency migration is complete. This document describes the implemented conventions for staff, authentication, and guest reservation pages. Update it when shared components or conventions change.
 
 ## 2. Design Principles
 
@@ -363,6 +352,8 @@ The existing global navigation is:
 - Do not introduce additional primary navigation items.
 - Do not introduce independent navigation items for seating groups, waiting lists, or allocations.
 
+The global navigation is a named landmark above the branded header. At the `md` breakpoint the links are visible inline. On smaller screens the same links appear in a native disclosure with full-width touch targets. Seating group pages mark Reservations as current. Waiting lists and allocations sit within Events.
+
 Typography, spacing, link styling, hover states, and active navigation indicators may be harmonized with the design system.
 
 If a visual mockup depicts a different header or navigation structure, disregard that portion of the mockup.
@@ -420,7 +411,7 @@ Avoid unnecessary nested containers, cards, borders, and shadows.
 
 Use consistent horizontal alignment between page headers, resource selectors, toolbars, and content.
 
-The administrative main area uses 16 px padding on mobile, 24 px from `sm`, and 32 px from `lg`. Listings and forms use the shared `max-w-7xl` shell. Wide tables scroll inside their own container. Narrow detail pages use a left-aligned `max-w-2xl` container. Use the `compact` option on administrative `simple_form` and `list` components to keep spacing consistent.
+The main area uses 16 px padding on mobile, 24 px from `sm`, and 32 px from `lg`. Staff listings and forms use the `max-w-7xl` shell. Narrow staff detail pages can use a left-aligned `max-w-2xl` container. Authentication forms use a centered `max-w-sm` container and guest reservation pages use a centered `max-w-2xl` shell. These pages use the same page header and compact form and detail components. Detail lists stack their labels above values below `sm`.
 
 ## 11. Parent Resource Selectors
 
@@ -645,7 +636,7 @@ Use `CoreComponents.table/1` for staff listings. The `:numeric` column attribute
 
 ### Row Actions
 
-Use a single ellipsis button in the Actions column of each administrative resource listing. Entity links and status controls belong in their corresponding data columns.
+Use a single ellipsis button in the Actions column for contextual actions. Entity links and status controls belong in their corresponding data columns. The waiting list keeps the eligible Create reservation action directly available because staff use it while processing the queue. Entry removal and allocation deletion use contextual menus with their confirmation prompts.
 
 Only display actions the current user is authorized to perform.
 
@@ -653,7 +644,7 @@ Use consistent action placement and styling across resource listings.
 
 Use `CoreComponents.row_actions/1` for contextual actions. Give each menu a stable record-specific ID and a visible record label. The horizontal ellipsis opens a surface-colored popover with a subtle border and shadow. Align its right edge with the trigger and keep it within the viewport. The popover opens above the trigger when space below is limited and stays visible over scrollable tables.
 
-Use 16 px icons and sentence-case labels for menu items. Place reservation cancellation after regular items, with a divider, danger-colored text, and its confirmation prompt. Put permanent deletion in the record's edit page using `CoreComponents.delete_section/1` and preserve the operation's confirmation prompt.
+Use 16 px icons and sentence-case labels for menu items. Place reservation cancellation after regular items, with a divider, danger-colored text, and its confirmation prompt. Use `CoreComponents.delete_section/1` for permanent deletion on resource edit pages. Allocations expose deletion in the event's allocation list, which is where staff manage saved allocations.
 
 Opening the menu focuses an item. Use Up, Down, Home, and End to move between items. Escape returns focus to the trigger. Tab and Shift+Tab close the menu and continue through the page. Outside click and action selection also close the menu.
 
@@ -704,6 +695,8 @@ Recommended columns:
 - Name
 - Events, if available
 - Actions
+
+The production detail page shows its total reserved seats and links to the scoped event listing. Its CSV action remains labeled Export all reservations because the file covers all productions.
 
 Do not introduce production attributes or states solely for presentation purposes.
 
@@ -785,13 +778,7 @@ Use unambiguous labels when displaying capacity or availability.
 
 ### Low Capacity
 
-Use warning styling for low remaining capacity where operationally useful.
-
-Display sold-out events clearly.
-
-Do not label an event as physically sold out solely because direct booking is blocked by the waiting list.
-
-Low-capacity warning thresholds are presentation conventions, not reservation business rules.
+The event listing shows exact reserved and total seats with a visual occupancy bar, followed by remaining physical capacity. It uses a Sold out label when reservations fill a positive capacity. The waiting-list section also labels its seat count Remaining capacity because staff can book a party that fits even when the public form has zero availability. No low-capacity warning threshold is configured.
 
 ### Event Status
 
@@ -802,22 +789,6 @@ Clearly communicate:
 - Sold-out status where applicable
 
 Do not confuse a waiting list being enabled with a waiting list containing active entries.
-
-### Event Summary
-
-An optional compact summary may display:
-
-- Number of displayed events
-- Overall occupancy
-- Total remaining capacity
-
-Calculate overall occupancy from the sum of reserved seats divided by the sum of total capacity.
-
-Do not average individual occupancy percentages.
-
-Ensure aggregate values represent the displayed event scope, including the selected production.
-
-Do not introduce large dashboard cards or decorative statistics.
 
 ### Event Actions
 
@@ -926,9 +897,7 @@ Preserve existing:
 
 Pay particular attention to existing LiveView streams, DOM IDs, event handlers, and row updates.
 
-On mobile, use stacked or card-based representations where necessary.
-
-The reservation listing scrolls horizontally on narrow screens. Each disclosure controls a muted detail row immediately below its summary. The expanded fields fit the visible width of the scroll region and stack on mobile.
+The reservation listing scrolls horizontally on narrow screens. Each disclosure controls a muted detail row immediately below its summary. The same columns, labels, and actions are available across viewport sizes. Expanded fields fit the visible width of the scroll region and stack on mobile.
 
 ## 17. Seating Groups
 
@@ -1069,6 +1038,8 @@ Preserve existing validation, changeset, and submission behavior.
 
 Do not modify domain validation rules solely for presentation purposes.
 
+Shared inputs use a visible label, and inputs with validation errors use `aria-invalid` and reference the error text through `aria-describedby`. Keep authentication forms labeled and include appropriate password and email autocomplete hints. Guest reservation availability changes announce the relevant notice through a polite status region. Guest FAQs use native disclosures with keyboard-operable summaries.
+
 ## 21. Feedback and Interaction States
 
 All interactive components should support appropriate:
@@ -1080,7 +1051,7 @@ All interactive components should support appropriate:
 - Disabled states
 - Loading states
 
-Use existing Phoenix flash messages for application feedback where appropriate.
+Use existing Phoenix flash messages for application feedback where appropriate. Shared flashes have unique IDs and a dedicated, labeled dismiss button. They fit inside the viewport on mobile.
 
 Success, warning, and error messages should use semantic colors and descriptive text.
 
@@ -1122,7 +1093,7 @@ Use existing Tailwind breakpoints.
 - Stack page headers and actions where necessary
 - Use horizontally scrollable resource tabs
 - Allow search and filter controls to wrap
-- Use stacked reservation details or compact cards where appropriate
+- Stack expanded reservation details and keep wide tables within horizontal scroll regions
 - Ensure important actions remain accessible
 - Provide adequate touch targets
 
@@ -1163,6 +1134,8 @@ Follow the localization rules in `AGENTS.md`.
 - Shared components use English on admin routes.
 - Use sentence case consistently.
 
+The document language follows the active Gettext locale. Authentication and account management use English. Shared guest feedback and reservation copy are available in German and English. Printable tickets and reservation cards retain their German labels and declare German on the card.
+
 ### Preferred Administrative Terminology
 
 | Preferred | Avoid |
@@ -1195,23 +1168,24 @@ Do not rename internal modules, schemas, fields, or identifiers solely to harmon
 
 Implement reusable presentation components in the web layer.
 
-The following component names are conceptual. Extend existing components and follow established Phoenix conventions rather than introducing competing abstractions.
+The principal shared components live in `CoreComponents`. Extend existing components and use local markup for one-off displays.
 
 | Component | Responsibility |
 |---|---|
-| `button` | Primary, secondary, tertiary, destructive actions |
+| `button`, `button_classes`, `link_classes` | Action hierarchy and link treatments |
 | `page_header` | Page title and primary action |
 | `section_header` | Section title and secondary actions |
 | `resource_tabs` | Parent resource selection |
-| `filter_chip` | Selectable filters |
+| `button` with `:filter` | Selectable filters |
 | `search_input` | Search and clear controls |
 | `listing_toolbar` | Search, filters, utility controls, result count |
-| `table` | Shared listing structure |
-| `expandable_row` | Expandable record details |
-| `status_indicator` | Semantic status presentation |
+| `table` and its `:details` slot | Shared tables and expandable reservation details |
 | `row_actions` | Contextual record actions |
-| `occupancy_bar` | Capacity utilization |
 | `empty_state` | Empty listings and filtered results |
+| `simple_form`, `input`, `error` | Form layout, controls, and validation |
+| `list`, `flash_group`, `faq` | Detail lists, feedback, and guest disclosures |
+
+Seat allocations use an in-page tablist with arrow, Home, and End key navigation. The same allocated reservations table serves screen and print, with compact cell spacing in print. The existing seat-map palette identifies reservations and seating groups. Visible reservation codes and group numbers communicate the same identities in text. Ticket and reservation card layouts retain their print-specific grid and typography.
 
 ### Implementation Rules
 
@@ -1267,22 +1241,6 @@ When introducing or changing UI components:
 6. Add or update relevant tests.
 7. Update this document when shared design conventions change.
 
-### Incremental Migration
-
-Implement the target design system incrementally:
-
-1. Establish shared design tokens.
-2. Standardize buttons, links, and interactive elements.
-3. Unify page layouts, headers, and typography.
-4. Introduce shared resource tabs and simplify listing toolbars.
-5. Harmonize production, event, reservation, and seating group listings.
-6. Introduce resource-specific operational UX improvements.
-7. Perform an application-wide consistency and accessibility audit.
-
-Keep each implementation step focused and independently reviewable.
-
-Avoid unrelated refactoring.
-
 ### Avoid
 
 - Hardcoded colors in individual templates
@@ -1302,7 +1260,7 @@ Before considering implementation work complete:
 
 - Run `mix test`.
 - Run relevant frontend build checks.
-- Review affected pages at representative desktop and mobile viewport sizes.
+- Review affected pages at representative desktop, tablet, and mobile viewport sizes.
 - Verify that existing functionality remains intact.
 - Document justified deviations from this design system.
 

@@ -12,7 +12,7 @@
   class="space-y-8"
 >
   <div class="max-w-md">
-    <.input type="search" name="group_search" label="Find by name, code, or comment" value="" />
+    <.input type="search" id="group-search" name="group_search" label="Find by name, code, or comment" value="" />
   </div>
 
   <section :if={@group} aria-labelledby="current-members-heading">
@@ -36,7 +36,7 @@
 <section :if={@group && @editable} aria-labelledby="group-settings-heading" class="mt-8">
   <.section_header id="group-settings-heading">Group settings</.section_header>
   <.form for={%{}} action={~p"/events/#{@event}/reservation_groups/#{@group}/priority"} method="patch" class="mb-4 flex flex-wrap items-end gap-3">
-    <.input type="number" name="priority" label="Priority" value={List.first(@members) && hd(@members).prio} required />
+    <.input type="number" id="group-priority" name="priority" label="Priority" value={List.first(@members) && hd(@members).prio} required />
     <.button type="submit" variant={:secondary}>Set priority</.button>
   </.form>
 </section>

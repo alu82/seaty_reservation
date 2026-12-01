@@ -13,7 +13,12 @@
   </.list>
 
   <section class="mt-8" aria-labelledby="production-events-heading">
-    <.section_header id="production-events-heading">Events</.section_header>
+    <.section_header id="production-events-heading">
+      Events
+      <:actions>
+        <.link href={~p"/events?production_id=#{@production}"} class={button_classes(:secondary)}>View events</.link>
+      </:actions>
+    </.section_header>
     <dl>
       <dt class="text-text-secondary">Total reserved seats</dt>
       <dd class="text-2xl font-semibold tabular-nums"><%= @reserved_seats %></dd>
