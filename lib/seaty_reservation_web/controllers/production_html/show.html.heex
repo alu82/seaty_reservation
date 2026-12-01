@@ -1,31 +1,40 @@
-<.header>
-  Production <%= @production.id %>
-  <:actions>
-    <.link href={~p"/productions/#{@production}/edit"}>
-      <.button>Edit production</.button>
-    </.link>
-  </:actions>
-</.header>
+<div class="max-w-2xl">
+  <.page_header>
+    Production <%= @production.id %>
+    <:actions :if={Authorization.update?(Authorization.can(@current_user.role), Production)}>
+      <.link href={~p"/productions/#{@production}/edit"} class={button_classes(:secondary)}>
+        Edit production
+      </.link>
+    </:actions>
+  </.page_header>
 
-<.list>
-  <:item title="Name"><%= @production.name %></:item>
-</.list>
+  <.list compact>
+    <:item title="Name"><%= @production.name %></:item>
+  </.list>
 
-<section class="mt-8" aria-labelledby="production-events-heading">
-  <h2 id="production-events-heading" class="text-lg font-semibold">Events</h2>
-  <dl class="mt-2">
-    <dt class="text-sm text-zinc-600">Total reserved seats</dt>
-    <dd class="text-2xl font-semibold tabular-nums"><%= @reserved_seats %></dd>
-  </dl>
-</section>
+  <section class="mt-8" aria-labelledby="production-events-heading">
+    <.section_header id="production-events-heading">
+      Events
+      <:actions>
+        <.link href={~p"/events?production_id=#{@production}"} class={button_classes(:secondary)}>View events</.link>
+      </:actions>
+    </.section_header>
+    <dl>
+      <dt class="text-text-secondary">Total reserved seats</dt>
+      <dd class="text-2xl font-semibold tabular-nums"><%= @reserved_seats %></dd>
+    </dl>
+  </section>
 
-<section class="mt-8" aria-labelledby="production-reservations-heading">
-  <h2 id="production-reservations-heading" class="text-lg font-semibold">Reservations</h2>
-  <p class="mt-2">
-    <.link href={~p"/reservations_csv"} class="text-sm font-semibold underline underline-offset-2">
-      Export all reservations
-    </.link>
-  </p>
-</section>
+  <section class="mt-8" aria-labelledby="production-reservations-heading">
+    <.section_header id="production-reservations-heading">
+      Reservations
+      <:actions>
+        <.link href={~p"/reservations_csv"} class={button_classes(:secondary)}>
+          Export all reservations
+        </.link>
+      </:actions>
+    </.section_header>
+  </section>
 
-<.back navigate={~p"/productions"}>Back to productions</.back>
+  <.back navigate={~p"/productions"}>Back to productions</.back>
+</div>

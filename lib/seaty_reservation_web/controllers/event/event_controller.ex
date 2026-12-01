@@ -6,10 +6,18 @@ defmodule SeatyReservationWeb.EventController do
   alias SeatyReservation.Reservations
   alias SeatyReservation.Productions
 
-  def index(conn, _params) do
-    events = Events.list_events()
+  def index(conn, params) do
+    productions = Productions.list_productions()
+    production = Enum.find(productions, &(to_string(&1.id) == params["production_id"]))
+    events = Events.list_events(production)
     reserved_seats = Reservations.get_reservation_count() |> Map.new()
-    render(conn, :index, events: events, reserved_seats: reserved_seats)
+
+    render(conn, :index,
+      events: events,
+      reserved_seats: reserved_seats,
+      productions: productions,
+      production: production
+    )
   end
 
   def new(conn, _params) do

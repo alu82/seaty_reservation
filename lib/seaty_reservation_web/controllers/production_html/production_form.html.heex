@@ -1,9 +1,9 @@
-<.simple_form :let={f} for={@changeset} action={@action}>
+<.simple_form compact :let={f} for={@changeset} action={@action}>
   <.error :if={@changeset.action}>
-    Oops, something went wrong! Please check the errors below.
+    Check the highlighted fields and try again.
   </.error>
   <.input field={f[:name]} type="text" label="Name" required />
   <:actions>
-    <.button>Save Production</.button>
+    <.button type="submit">Save production</.button>
   </:actions>
 </.simple_form>

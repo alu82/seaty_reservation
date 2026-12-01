@@ -16,6 +16,9 @@ defmodule SeatyReservationWeb.AllocationControllerTest do
     event = event_fixture()
     conn = editor_conn(conn)
     html = conn |> get(~p"/events/#{event}") |> html_response(200)
+    document = Floki.parse_document!(html)
+    assert Floki.text(Floki.find(document, "label[for=allocation-distance-range]")) =~ "Distance range"
+    assert Floki.text(Floki.find(document, "label[for=allocation-search-budget]")) =~ "Search budget"
     assert html =~ ~r/name="distance_range"[^>]*>.*?<option selected value="8">/s
     assert html =~ ~r/name="search_budget"[^>]*>.*?<option selected value="10000">/s
 
@@ -62,18 +65,24 @@ defmodule SeatyReservationWeb.AllocationControllerTest do
              allocation.result["search"]
 
     html = conn |> get(~p"/events/#{event}/allocations/#{allocation}") |> html_response(200)
-    assert html =~ ~r/<details[^>]*>\s*<summary[^>]*>Search details<\/summary>.*?Distance range 12.*?<\/details>/s
     assert html =~ "Unseated groups 1"
     assert html =~ "Try a different distance range."
 
     doc = Floki.parse_document!(html)
+    assert [details] = Floki.find(doc, "#tab-pane-0 details")
+    assert details |> Floki.find("summary") |> Floki.text() |> String.trim() == "Search details"
+    assert Floki.text(details) =~ "Distance range 12"
+
     balcony_diagrams = Floki.find(doc, "#tab-pane-0 svg:has(rect[data-row='10'])")
     assert length(balcony_diagrams) == 4
+    assert Floki.text(Floki.find(doc, "#tab-pane-0")) =~ "Balcony Row 10"
 
     for {diagram, row} <- Enum.zip(balcony_diagrams, 10..13) do
+      assert [_] = Floki.find(diagram, "path.stroke-text-secondary[fill=none]")
       assert Floki.attribute(diagram, "rect", "data-row") == ["10", "11", "12", "13"]
       assert Floki.attribute(diagram, "rect", "x") == ["6", "8", "10", "12"]
-      assert Floki.attribute(diagram, "rect.fill-blue-600", "data-row") == [to_string(row)]
+      assert length(Floki.find(diagram, "rect[y='2'][width='1'][height='3'].fill-border")) == 3
+      assert Floki.attribute(diagram, "rect.fill-interactive", "data-row") == [to_string(row)]
     end
   end
 
@@ -168,7 +177,11 @@ defmodule SeatyReservationWeb.AllocationControllerTest do
       |> get(~p"/events/#{event}/allocations/#{allocation}")
       |> html_response(200)
 
-    assert html =~ "Reservation Cards"
+    document = Floki.parse_document!(html)
+    assert [tab] = Floki.find(document, "#tab-2[role=tab][aria-selected=false][tabindex='-1']")
+    assert String.trim(Floki.text(tab)) == "Reservation cards"
+    assert Floki.attribute(tab, "aria-controls") == ["tab-pane-2"]
+    assert [_] = Floki.find(document, "#tab-pane-2.hidden[role=tabpanel][aria-labelledby=tab-2]")
     assert html =~ active.code
     assert html =~ "2"
     assert html =~ "Active Guest"

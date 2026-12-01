@@ -36,23 +36,35 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     assert reservations_at < groups_at
 
     all_doc = Floki.parse_document!(all)
-    badges = Floki.find(all_doc, "#reservations header > div > a")
-    assert Enum.map(badges, &(Floki.text(&1) |> String.trim())) == List.duplicate("Group 1", 4)
-    assert Floki.attribute(badges, "href") == [first_path, first_path, second_path, second_path]
+    for selector <- ["td.reservation-flags", ".reservation-detail-flags"] do
+      badges = Floki.find(all_doc, "#reservations #{selector} a")
+      assert Enum.map(badges, &(Floki.text(&1) |> String.trim())) == List.duplicate("Group 1", 4)
+      assert Floki.attribute(badges, "href") == [first_path, first_path, second_path, second_path]
+      assert length(Floki.find(badges, "a.text-compact.text-interactive.border.bg-transparent.no-underline[href]:not([role])")) == 4
+      assert Floki.find(badges, "a > *") == []
+    end
 
-    for {card, expected_rows} <-
-          Enum.zip(Floki.find(all_doc, "#reservations > li"), [
-            ["2", "5", "10", "13"], ["11", "12"], ["2", "5", "10", "13"], ["11", "12"]
-          ]) do
-      assert Floki.attribute(card, "header rect.fill-blue-600", "data-row") == expected_rows
-      assert Floki.attribute(card, "header [role=img] + a", "href") != []
-      assert Floki.find(card, "header form:has(button[aria-pressed=true]) + [role=img]") != []
+    assert Floki.find(all_doc, "#reservations td[colspan] dl a[href*='/reservation_groups/']") == []
+    assert Floki.attribute(all_doc, "#reservations [role=menu] a:has(.hero-user-group)", "href") ==
+             [first_path, first_path, second_path, second_path]
+
+    expected_rows = [["2", "5", "10", "13"], ["11", "12"], ["2", "5", "10", "13"], ["11", "12"]]
+
+    for selector <- ["td.reservation-flags", ".reservation-detail-flags"] do
+      for {flags, rows} <- Enum.zip(Floki.find(all_doc, "#reservations #{selector}"), expected_rows) do
+        assert Floki.attribute(flags, "rect.fill-interactive", "data-row") == rows
+        preferred = "Preferred row: #{Enum.join(rows, ", ")}"
+        balcony = rows |> Enum.take(-2) |> Enum.join(", ")
+        assert Floki.attribute(flags, "span[role=img]", "aria-label") == ["#{preferred}. Balcony rows: #{balcony}"]
+        assert Floki.attribute(flags, "span[role=img]", "title") == [preferred]
+        assert [_] = Floki.find(flags, "form:has(button[aria-pressed=true]) + a[href] + [role=img]")
+      end
     end
 
     assert Floki.text(Floki.find(all_doc, "nav a[aria-current=page]")) =~ "All events"
     assert Floki.text(Floki.find(all_doc, "#groups")) =~ "MAT · 11.10.2025 15:00"
     assert Floki.text(Floki.find(all_doc, "#groups")) =~ "EVE · 11.10.2025 19:00"
-    assert Floki.attribute(all_doc, "#groups tbody a", "href") |> Enum.member?(second_path)
+    assert Floki.attribute(all_doc, "#groups tbody a:not([role=menuitem])", "href") |> Enum.member?(second_path)
     refute Floki.text(Floki.find(all_doc, "#groups")) =~ "Create seating group"
 
     filtered =
@@ -62,15 +74,19 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
 
     refute Floki.text(Floki.find(filtered, "header")) =~ "MAT · 11.10.2025 15:00"
     assert Floki.text(Floki.find(filtered, "nav a[aria-current=page]")) =~ "MAT · 11.10.2025 15:00"
-    assert Floki.attribute(filtered, "#groups tbody a", "href") == [first_path]
-    assert Enum.map(Floki.find(filtered, "#groups tbody td"), &(Floki.text(&1) |> String.trim())) ==
+    assert Floki.attribute(filtered, "#groups tbody a:not([role=menuitem])", "href") == [first_path]
+    assert [_] = Floki.find(filtered, "#groups tbody a.text-interactive.underline")
+    assert Enum.map(Floki.find(filtered, "#groups tbody td:not(:last-child)"), &(Floki.text(&1) |> String.trim())) ==
              ["Group 1", "2", "5", "992"]
 
-    assert Floki.text(Floki.find(filtered, "#groups")) =~ "Create seating group"
+    assert Floki.find(filtered, "#groups > header h2#groups-heading") |> Floki.text() |> String.trim() ==
+             "Seating groups"
+    assert Floki.find(filtered, "#groups > header a") |> Floki.text() |> String.trim() ==
+             "Create seating group"
 
     reader = reader_conn(conn)
     html = get(reader, ~p"/reservations?event_id=#{empty.id}") |> html_response(200)
-    assert html =~ "No groups yet for this event."
+    assert html =~ "No seating groups yet for this event."
     refute html =~ "Create seating group"
   end
 
@@ -81,7 +97,7 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     editor = editor_conn(conn)
     reader = reader_conn(conn)
 
-    assert get(editor, ~p"/reservations?event_id=#{event.id}") |> html_response(200) =~ "Groups"
+    assert get(editor, ~p"/reservations?event_id=#{event.id}") |> html_response(200) =~ "Seating groups"
     assert get(editor, ~p"/events/#{event}/reservation_groups/new") |> html_response(200) =~ "First booking"
     assert redirected_to(get(conn, ~p"/events/#{event}/reservation_groups/new")) == "/users/log_in"
 
@@ -98,11 +114,24 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     [group] = Reservations.list_reservation_groups(event.id)
     path = ~p"/events/#{event}/reservation_groups/#{group}"
     assert redirected_to(saved) == path
+    overview = get(editor, ~p"/reservations?event_id=#{event.id}") |> html_response(200) |> Floki.parse_document!()
+    assert Floki.attribute(overview, "#groups [role=menu] a", "href") == [path]
+    assert Floki.find(overview, "#groups button[data-method=delete]") == []
+    group_page = get(editor, path) |> html_response(200) |> Floki.parse_document!()
+    assert [delete_action] = Floki.find(group_page, "details button[data-method=delete]")
+    assert Floki.attribute(delete_action, "data-to") == [path]
+    assert Floki.attribute(delete_action, "data-confirm") == ["Delete this group and keep its reservations?"]
+
+    reader_overview = get(reader, ~p"/reservations?event_id=#{event.id}") |> html_response(200) |> Floki.parse_document!()
+    assert Floki.find(reader_overview, "#groups [popovertarget]") == []
+    assert Floki.attribute(reader_overview, "#groups tbody a", "href") == [path]
+
     reader_html = get(reader, path) |> html_response(200)
     assert reader_html =~ "First booking"
     assert reader_html =~ ~s(id="group-members")
     refute reader_html =~ ~s(name="members[]")
     refute reader_html =~ "Group settings"
+    refute reader_html =~ "Delete this group"
     assert redirected_to(delete(reader, path)) == "/"
 
     assert redirected_to(delete(editor, path)) == ~p"/reservations?event_id=#{event.id}"
@@ -122,11 +151,16 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     path = ~p"/events/#{event}/reservation_groups/#{group}"
     form = get(editor, path) |> html_response(200) |> Floki.parse_document!()
     assert length(Floki.find(form, ~s(input[name="members[]"][checked]))) == 2
-    searchable_text = form |> Floki.find("[data-group-search-text]") |> Floki.text()
+    searchable_text = form |> Floki.find("[data-reservation-search-field]") |> Floki.text()
     assert searchable_text =~ first.comment
     assert searchable_text =~ third.comment
     refute Floki.raw_html(form) =~ first.contact
-    assert Floki.text(form) =~ "Find by name, code, or comment"
+    assert [_] = Floki.find(form, "input#group-search[type=search][placeholder='Find by name, code, or comment']")
+    assert [_] = Floki.find(form, "label[for=group-search].sr-only")
+    assert [_] = Floki.find(form, "[data-group-search] button[type=button][aria-label='Clear search']")
+    assert [_] = Floki.find(form, "[data-group-available] #group-search")
+    assert [_] = Floki.find(form, "[data-group-available] [data-group-search-empty][hidden]")
+    assert [] = Floki.find(form, "section[aria-labelledby=current-members-heading] #group-search, section[aria-labelledby=current-members-heading] [data-group-search-empty]")
 
     preview =
       post(editor, ~p"/events/#{event}/reservation_groups/#{group}/review", %{

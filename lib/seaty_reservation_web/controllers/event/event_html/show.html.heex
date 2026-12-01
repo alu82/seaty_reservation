@@ -1,118 +1,136 @@
-<.header>
+<% permissions = Authorization.can(@current_user.role) %>
+
+<.page_header>
   Event <%= @event.code %>
-  <:subtitle>This is a event record from your database.</:subtitle>
   <:actions>
-    <.link href={~p"/events/#{@event}/edit"}>
-      <.button>Edit event</.button>
+    <.link :if={Authorization.update?(permissions, Event)} href={~p"/events/#{@event}/edit"} class={button_classes(:secondary)}>
+      Edit event
     </.link>
-    <.link href={~p"/reservations?event_id=#{@event.id}"}>
-      <.button>Reservations</.button>
+    <.link href={~p"/reservations?event_id=#{@event.id}"} class={button_classes(:tertiary)}>
+      Reservations
     </.link>
   </:actions>
-</.header>
+</.page_header>
 
-<.list>
+<.list compact>
   <:item title="Production">
     <%= if @event.production, do: @event.production.name, else: "N/A" %>
   </:item>
   <:item title="Code"><%= @event.code %></:item>
-  <:item title="Datetime"><%= format_datetime(@event.datetime) %></:item>
-  <:item title="Seats"><%= @event.total_seats %></:item>
-  <:item title="Active"><%= if @event.active, do: "Yes", else: "No" %></:item>
-  <:item title="Waiting list"><%= if @event.waitlist_enabled, do: "Yes", else: "No" %></:item>
+  <:item title="Date and time"><%= format_datetime(@event.datetime) %></:item>
+  <:item title="Total seats"><%= @event.total_seats %></:item>
+  <:item title="Status">
+    <span class={@event.active && "text-success"}><%= if @event.active, do: "Active", else: "Inactive" %></span>
+  </:item>
+  <:item title="Waiting list signup"><%= if @event.waitlist_enabled, do: "Enabled", else: "Disabled" %></:item>
 </.list>
 
-<h3 class="text-xl font-bold mt-20 mb-0">Waiting list</h3>
-<p class="mt-4">Available seats: <%= @available %></p>
+<section class="mt-8" aria-labelledby="waiting-list-heading">
+  <.section_header id="waiting-list-heading">Waiting list</.section_header>
 
-<%= if @waiting != [] do %>
-  <.table id="waiting-list" rows={@waiting}>
+  <p class="mb-4 text-text-secondary tabular-nums">Remaining capacity: <%= @available %></p>
+
+  <.table id="waiting-list" label="Waiting list" rows={@waiting}>
     <:col :let={entry} label="Name"><%= entry.name %></:col>
-    <:col :let={entry} label="Email"><%= entry.contact %></:col>
-    <:col :let={entry} label="Seats"><%= entry.seats %></:col>
+    <:col :let={entry} label="Email">
+      <span class="[overflow-wrap:anywhere]"><%= entry.contact %></span>
+    </:col>
+    <:col :let={entry} label="Seats" numeric><%= entry.seats %></:col>
     <:col :let={entry} label="Waiting until"><%= format_datetime(entry.expires_at) %></:col>
     <:col :let={entry} label="Balcony"><%= if entry.balcony_ok, do: "Yes", else: "No" %></:col>
     <:col :let={entry} label="Comment">
       <span class="whitespace-pre-wrap [overflow-wrap:anywhere]"><%= entry.comment %></span>
     </:col>
-    <:action :let={entry}>
-      <.link
-        :if={@event.active && entry.seats <= @available && can_book_waitlist?(@current_user)}
-        href={~p"/events/#{@event}/waiting-list/#{entry.id}/promote"}
-        method="post"
+    <:action :if={@event.active && can_book_waitlist?(@current_user)} :let={entry}>
+      <.button
+        :if={entry.seats <= @available}
+        action={~p"/events/#{@event}/waiting-list/#{entry.id}/promote"}
+        variant={:secondary}
+        size={:compact}
       >
         Create reservation
-      </.link>
+      </.button>
     </:action>
-    <:action :let={entry}>
-      <.link
-        :if={can_remove_waitlist?(@current_user)}
-        href={~p"/events/#{@event}/waiting-list/#{entry.id}"}
-        method="delete"
-        data-confirm="Remove this waiting list entry?"
-      >
-        Remove
-      </.link>
+    <:action :if={can_remove_waitlist?(@current_user)} :let={entry}>
+      <.row_actions id={"waiting-entry-#{entry.id}-actions"} label={entry.name}>
+        <:item
+          action={~p"/events/#{@event}/waiting-list/#{entry.id}"}
+          method={:delete}
+          label="Remove from waiting list"
+          icon="hero-trash"
+          confirm="Remove this waiting list entry?"
+          destructive
+        />
+      </.row_actions>
     </:action>
+    <:empty>The waiting list is empty.</:empty>
   </.table>
-<% else %>
-  <p class="text-slate-500">The waiting list is empty.</p>
-<% end %>
+</section>
 
-<h3 class="text-xl font-bold mt-20 mb-0  ">Allocations</h3>
+<section class="mt-8" aria-labelledby="allocations-heading">
+  <.section_header id="allocations-heading">Seat allocations</.section_header>
 
-<% settings = SeatyReservation.Allocations.search_settings() %>
-<.form for={nil} action={~p"/events/#{@event.id}/allocations"} method="post" class="mt-4 mb-4 flex flex-wrap items-end gap-3">
-  <.input
-    type="select"
-    name="distance_range"
-    label="Distance range"
-    value={settings.default_distance_range}
-    options={settings.distance_ranges}
-  />
-  <.input
-    type="select"
-    name="search_budget"
-    label="Search budget"
-    value={settings.default_search_budget}
-    options={settings.search_budgets}
-  />
-  <.button type="submit">Create Allocation</.button>
-</.form>
+  <% can_create_allocation = Authorization.create?(permissions, Allocation) %>
+  <% settings = SeatyReservation.Allocations.search_settings() %>
+  <.form :if={can_create_allocation} for={nil} action={~p"/events/#{@event.id}/allocations"} method="post" class="mb-4 flex flex-wrap items-end gap-3">
+    <.input
+      type="select"
+      id="allocation-distance-range"
+      name="distance_range"
+      label="Distance range"
+      value={settings.default_distance_range}
+      options={settings.distance_ranges}
+    />
+    <.input
+      type="select"
+      id="allocation-search-budget"
+      name="search_budget"
+      label="Search budget"
+      value={settings.default_search_budget}
+      options={settings.search_budgets}
+    />
+    <.button type="submit" variant={:secondary}>Create allocation</.button>
+  </.form>
 
-<%= if @allocations != [] do %>
   <.table
     id="allocations"
+    label="Seat allocations"
     rows={@allocations}
     row_click={&JS.navigate(~p"/events/#{&1.event_id}/allocations/#{&1.id}")}
   >
-    <:col :let={a} label="Date taken"><%= format_datetime(a.inserted_at) %></:col>
+    <:col :let={a} label="Created on">
+      <.link navigate={~p"/events/#{a.event_id}/allocations/#{a.id}"} class={link_classes(:entity)}>
+        <%= format_datetime(a.inserted_at) %>
+      </.link>
+    </:col>
     <:col :let={a} label="Up to date">
       <%= if SeatyReservation.Allocations.is_up_to_date(a) do %>
-        <.icon name="hero-check-circle" class="h-5 w-5 text-green-500 inline-block" />
+        <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
       <% else %>
-        <.icon name="hero-x-circle" class="h-5 w-5 text-red-500 inline-block" />
+        <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
       <% end %>
     </:col>
     <:col :let={a} label="Fully allocated">
       <%= if SeatyReservation.Allocations.fully_allocated?(a) do %>
-        <.icon name="hero-check-circle" class="h-5 w-5 text-green-500 inline-block" />
+        <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
       <% else %>
-        <.icon name="hero-x-circle" class="h-5 w-5 text-red-500 inline-block" />
+        <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
       <% end %>
     </:col>
-    <:action :let={a}>
-      <.link
-        href={~p"/events/#{a.event_id}/allocations/#{a.id}"}
-        method="delete"
-        data-confirm="Delete this allocation?"
-      >
-        Delete
-      </.link>
+    <:action :if={Authorization.delete?(permissions, Allocation)} :let={a}>
+      <.row_actions id={"allocation-#{a.id}-actions"} label={"Allocation · #{format_datetime(a.inserted_at)}"}>
+        <:item
+          action={~p"/events/#{a.event_id}/allocations/#{a.id}"}
+          method={:delete}
+          label="Delete allocation"
+          icon="hero-trash"
+          confirm="Delete this allocation?"
+          destructive
+        />
+      </.row_actions>
     </:action>
+    <:empty>No allocations yet.<%= if can_create_allocation, do: " Create one using the button above." %></:empty>
   </.table>
-<% else %>
-  <p class="text-slate-500">No allocations yet. Create one using the button above.</p>
-<% end %>
+</section>
 
 <.back navigate={~p"/events"}>Back to events</.back>

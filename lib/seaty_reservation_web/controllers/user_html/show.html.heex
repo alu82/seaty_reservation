@@ -1,19 +1,20 @@
-<.header>
-  User <%= @user.id %>
-  <:subtitle>This is a user record from your database.</:subtitle>
-  <:actions>
-    <.link href={~p"/users/#{@user}/edit"}>
-      <.button>Edit user</.button>
-    </.link>
-  </:actions>
-</.header>
+<div class="max-w-2xl">
+  <.page_header>
+    User <%= @user.id %>
+    <:actions>
+      <.link href={~p"/users/#{@user}/edit"} class={button_classes(:secondary)}>
+        Edit user
+      </.link>
+    </:actions>
+  </.page_header>
 
-<.list>
-  <:item title="Email"><%= @user.email %></:item>
-  <:item title="Role"><%= @user.role %></:item>
-  <:item title="Confirmed at"><%= @user.confirmed_at %></:item>
-  <:item title="Inserted at"><%= @user.inserted_at %></:item>
-  <:item title="Updated at"><%= @user.updated_at %></:item>
-</.list>
+  <.list compact>
+    <:item title="Email"><%= @user.email %></:item>
+    <:item title="Role"><%= @user.role %></:item>
+    <:item title="Confirmed at"><%= @user.confirmed_at %></:item>
+    <:item title="Inserted at"><%= @user.inserted_at %></:item>
+    <:item title="Updated at"><%= @user.updated_at %></:item>
+  </.list>
 
-<.back navigate={~p"/users"}>Back to users</.back>
+  <.back navigate={~p"/users"}>Back to users</.back>
+</div>

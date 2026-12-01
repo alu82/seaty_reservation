@@ -1,18 +1,19 @@
 <div class="mx-auto max-w-sm">
-  <.header class="text-center">
-    Reset Password
-  </.header>
+  <.page_header>
+    Reset password
+  </.page_header>
 
-  <.simple_form :let={f} for={@changeset} action={~p"/users/reset_password/#{@token}"}>
+  <.simple_form compact :let={f} for={@changeset} action={~p"/users/reset_password/#{@token}"}>
     <.error :if={@changeset.action}>
-      Oops, something went wrong! Please check the errors below.
+      Check the highlighted fields and try again.
     </.error>
 
-    <.input field={f[:password]} type="password" label="New Password" required />
+    <.input field={f[:password]} type="password" label="New password" autocomplete="new-password" required />
     <.input
       field={f[:password_confirmation]}
       type="password"
       label="Confirm new password"
+      autocomplete="new-password"
       required
     />
     <:actions>

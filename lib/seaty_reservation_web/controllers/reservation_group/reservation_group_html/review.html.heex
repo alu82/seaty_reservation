@@ -1,37 +1,39 @@
-<.header>
+<.page_header>
   Review group
   <:subtitle>Event <%= @event.code %> · <%= format_datetime(@event.datetime) %></:subtitle>
-</.header>
+</.page_header>
 
-<p :if={@review.dissolving} class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+<p :if={@review.dissolving} class="rounded-lg bg-danger-surface p-3 text-sm text-danger">
   This change dissolves the group. All reservations keep their current priorities.
 </p>
 
 <div :if={!@review.dissolving}>
-  <.list>
+  <.list compact>
     <:item title="Seats"><%= @review.seats %></:item>
     <:item title="Group priority"><%= @review.priority %></:item>
   </.list>
 </div>
 
-<section :if={@review.selected != []} class="mt-10">
-  <h2 class="text-xl font-bold"><%= if @review.dissolving, do: "Selected reservations", else: "Group members" %></h2>
-  <.table scroll id="review-selected" rows={@review.selected}>
-    <:col :let={reservation} label="Code"><%= reservation.code %></:col>
+<section :if={@review.selected != []} class="mt-8" aria-labelledby="review-selected-heading">
+  <.section_header id="review-selected-heading">
+    <%= if @review.dissolving, do: "Selected reservations", else: "Group members" %>
+  </.section_header>
+  <.table scroll id="review-selected" label="Selected reservations" rows={@review.selected}>
+    <:col :let={reservation} label="Reservation code"><%= reservation.code %></:col>
     <:col :let={reservation} label="Name"><%= reservation.name %></:col>
-    <:col :let={reservation} label="Seats"><%= reservation.seats %></:col>
-    <:col :let={reservation} label="Current priority"><%= reservation.prio %></:col>
-    <:col :if={!@review.dissolving} label="Proposed priority"><%= @review.priority %></:col>
+    <:col :let={reservation} label="Seats" numeric><%= reservation.seats %></:col>
+    <:col :let={reservation} label="Current priority" numeric><%= reservation.prio %></:col>
+    <:col :if={!@review.dissolving} label="Proposed priority" numeric><%= @review.priority %></:col>
   </.table>
 </section>
 
-<section :if={@review.removed != []} class="mt-10">
-  <h2 class="text-xl font-bold">Removed from group</h2>
-  <.table scroll id="review-removed" rows={@review.removed}>
-    <:col :let={reservation} label="Code"><%= reservation.code %></:col>
+<section :if={@review.removed != []} class="mt-8" aria-labelledby="review-removed-heading">
+  <.section_header id="review-removed-heading">Removed from group</.section_header>
+  <.table scroll id="review-removed" label="Removed from group" rows={@review.removed}>
+    <:col :let={reservation} label="Reservation code"><%= reservation.code %></:col>
     <:col :let={reservation} label="Name"><%= reservation.name %></:col>
-    <:col :let={reservation} label="Seats"><%= reservation.seats %></:col>
-    <:col :let={reservation} label="Priority"><%= reservation.prio %></:col>
+    <:col :let={reservation} label="Seats" numeric><%= reservation.seats %></:col>
+    <:col :let={reservation} label="Priority" numeric><%= reservation.prio %></:col>
   </.table>
 </section>
 
@@ -39,11 +41,13 @@
   for={%{}}
   action={if @group, do: ~p"/events/#{@event}/reservation_groups/#{@group}", else: ~p"/events/#{@event}/reservation_groups"}
   method={if @group, do: "patch", else: "post"}
-  class="mt-6 flex flex-wrap items-center gap-4"
+  class="mt-8 flex flex-wrap items-center gap-4"
 >
   <input type="hidden" name="review_token" value={@review_token} />
-  <.button>Save group</.button>
-  <button type="button" onclick="history.back()" class="text-sm font-semibold text-zinc-900 hover:text-zinc-700">
-    <.icon name="hero-arrow-left-solid" class="h-3 w-3" /> Back to selection
-  </button>
+  <.button type="submit" variant={if @review.dissolving, do: :destructive_solid, else: :primary}>
+    <%= if @review.dissolving, do: "Dissolve group", else: "Save group" %>
+  </.button>
+  <.button type="button" variant={:tertiary} onclick="history.back()">
+    <.icon name="hero-arrow-left-mini" class="h-4 w-4" /> Back to selection
+  </.button>
 </.form>

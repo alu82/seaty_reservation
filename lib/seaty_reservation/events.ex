@@ -11,14 +11,17 @@ defmodule SeatyReservation.Events do
   @doc """
   Returns the list of events.
 
+  Pass a production to limit the list to its events.
+
   ## Examples
 
       iex> list_events()
       [%Event{}, ...]
 
   """
-  def list_events do
-    Repo.all(from e in Event, preload: [:production], order_by: e.datetime)
+  def list_events(production \\ nil) do
+    events = if production, do: Ecto.assoc(production, :events), else: Event
+    Repo.all(from e in events, preload: [:production], order_by: e.datetime)
   end
 
   @doc """
@@ -105,12 +108,14 @@ defmodule SeatyReservation.Events do
     Event.changeset(event, attrs)
   end
 
-  def get_all_future do
+  def get_all_future(opts \\ []) do
     one_hour_ago = NaiveDateTime.utc_now() |> NaiveDateTime.add(-3600, :second)
+    preload = Keyword.get(opts, :preload, [])
 
     query =
       from e in Event,
         where: e.datetime > ^one_hour_ago,
+        preload: ^preload,
         order_by: e.datetime
 
     Repo.all(query)

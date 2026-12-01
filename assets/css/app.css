@@ -2,11 +2,126 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-/* This file is for your main application CSS */
+@layer base {
+  body {
+    --progress-color: theme("colors.interactive.DEFAULT");
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-interactive;
+  }
+}
 
 pre {
   font-family: inherit;
   font-size: inherit;
   white-space: pre-wrap;
   word-wrap: break-word;
+}
+
+@media (width < theme("screens.sm")) {
+  #reservations,
+  table:has(> #events) {
+    display: block;
+    min-width: 0;
+  }
+
+  #reservations > thead,
+  #events-head {
+    @apply sr-only;
+  }
+
+  #reservations > tbody:not([hidden]),
+  #reservations > tbody > tr:not([hidden]),
+  #reservations > tbody > tr > td[colspan],
+  #events {
+    display: block;
+  }
+
+  #reservations > tbody > tr[data-table-summary] {
+    grid-template-areas:
+      "disclosure code seats actions"
+      "disclosure name seats actions";
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) max-content auto;
+    align-items: center;
+    column-gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  #reservations [data-table-summary] > td,
+  #events > tr > td {
+    min-width: 0;
+    padding: 0;
+  }
+
+  #reservations [data-table-summary] > td > div,
+  #events > tr > td > div {
+    min-height: 0;
+    padding: 0;
+  }
+
+  #reservations :is(.reservation-priority, .reservation-flags) {
+    display: none;
+  }
+
+  #reservations [data-table-disclosure] {
+    grid-area: disclosure;
+  }
+
+  #reservations .reservation-code {
+    grid-area: code;
+    overflow-wrap: anywhere;
+  }
+
+  #reservations .reservation-name {
+    grid-area: name;
+  }
+
+  #reservations .reservation-seats {
+    grid-area: seats;
+  }
+
+  #reservations [data-table-actions] {
+    grid-area: actions;
+  }
+
+  #reservations [data-table-disclosure] > button,
+  :is(#reservations, #events) [data-row-actions-trigger] {
+    width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  #events > tr {
+    display: grid;
+    grid-template-areas:
+      "event occupancy actions"
+      "status status status";
+    grid-template-columns: minmax(0, 1fr) clamp(6rem, 26vw, 8rem) auto;
+    align-items: start;
+    gap: 0.25rem 0.5rem;
+    padding: 0.75rem 0.5rem;
+  }
+
+  #events .event-identity {
+    grid-area: event;
+  }
+
+  #events .event-occupancy {
+    grid-area: occupancy;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #events .event-occupancy > div {
+    display: block;
+  }
+
+  #events .event-status {
+    grid-area: status;
+  }
+
+  #events [data-table-actions] {
+    grid-area: actions;
+  }
 }

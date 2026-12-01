@@ -1,44 +1,57 @@
-<.header>
-  <%= @production_name %> | <%= Calendar.strftime(@event_date, "%d.%m.%Y") %>
+<.page_header>
+  Seat allocation
   <:subtitle>
-    Created: <%= format_datetime(@allocation.inserted_at) %> | Up to date:
+    <%= @production_name %> · <%= Calendar.strftime(@event_date, "%d.%m.%Y") %><br />
+    Created: <%= format_datetime(@allocation.inserted_at) %> · Up to date:
     <%= if @is_up_to_date do %>
-      <.icon name="hero-check-circle" class="h-5 w-5 text-green-500 inline-block" />
+      <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
     <% else %>
-      <.icon name="hero-x-circle" class="h-5 w-5 text-red-500 inline-block" />
+      <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
     <% end %>
-    | Fully allocated:
+    · Fully allocated:
     <%= if @fully_allocated do %>
-      <.icon name="hero-check-circle" class="h-5 w-5 text-green-500 inline-block" />
+      <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
     <% else %>
-      <.icon name="hero-x-circle" class="h-5 w-5 text-red-500 inline-block" />
+      <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
     <% end %>
   </:subtitle>
   <:actions>
-    <.link href={~p"/events/#{@allocation.event_id}"}>
-      <.button>Back to Event</.button>
+    <.link href={~p"/events/#{@allocation.event_id}"} class={button_classes(:tertiary)}>
+      <.icon name="hero-arrow-left-mini" class="h-4 w-4" /> Back to event
     </.link>
   </:actions>
-</.header>
+</.page_header>
 
-<div class="border-b border-gray-200 mb-4">
-  <nav class="-mb-px flex space-x-8" aria-label="Tabs">
-    <button type="button" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-blue-500 text-blue-600" onclick="showTab(0, 4)" id="tab-0">Allocation Details</button>
-    <button type="button" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300" onclick="showTab(1, 4)" id="tab-1">Tickets</button>
-    <button type="button" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300" onclick="showTab(2, 4)" id="tab-2">Reservation Cards</button>
-    <button type="button" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300" onclick="showTab(3, 4)" id="tab-3">Reservations</button>
-  </nav>
+<div
+  id="allocation-tabs"
+  role="tablist"
+  aria-label="Allocation views"
+  class="mb-4 flex gap-2 overflow-x-auto border-b border-border pb-1"
+>
+  <button
+    :for={{label, index} <- Enum.with_index(["Allocation details", "Tickets", "Reservation cards", "Reservations"])}
+    type="button"
+    id={"tab-#{index}"}
+    role="tab"
+    aria-controls={"tab-pane-#{index}"}
+    aria-selected={to_string(index == 0)}
+    tabindex={if index == 0, do: "0", else: "-1"}
+    class="min-h-control-touch cursor-pointer whitespace-nowrap border-b-2 border-transparent px-3 text-sm text-text-secondary hover:bg-surface-hover hover:text-interactive-hover aria-selected:border-interactive aria-selected:font-semibold aria-selected:text-interactive focus-visible:-outline-offset-2"
+    onclick={"showTab(#{index})"}
+  >
+    <%= label %>
+  </button>
 </div>
 
-<div id="tab-pane-0" class="block">
+<div id="tab-pane-0" role="tabpanel" aria-labelledby="tab-0" tabindex="0" class="block">
   <% search = @allocation.result["search"] %>
   <%= if message = partial_allocation_message(search) do %>
-    <p class="my-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><%= message %></p>
+    <p class="mb-4 rounded-lg bg-warning-surface p-3 text-sm text-warning"><%= message %></p>
   <% end %>
 
-  <div class="min-h-screen p-0 mt-4">
+  <div class="space-y-4">
     <%= for {_section, rows} <- SeatyReservation.Room.sections() do %>
-      <div class={"grid grid-cols-1 md:grid-cols-#{length(rows)} gap-0"}>
+      <div class={["grid gap-2 sm:grid-cols-2", if(length(rows) == 5, do: "lg:grid-cols-5", else: "lg:grid-cols-4")]}>
         <%= for {row, seats} <- rows do %>
           <.row
             row_number={row}
@@ -49,30 +62,33 @@
       </div>
     <% end %>
 
-    <%= if @result.unallocated != [] do %>
-      <h2 class="text-2xl font-bold text-slate-800 mb-4">Not Allocated</h2>
+    <section :if={@result.unallocated != []} class="mt-8" aria-labelledby="unallocated-heading">
+      <.section_header id="unallocated-heading">Unallocated reservations</.section_header>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
         <%= for entry <- @result.unallocated do %>
-          <div class={"rounded-lg border border-amber-300 p-2 #{SeatyReservationWeb.AllocationComponents.color_for_reservation(entry)}"}>
-            <div class="text-sm font-semibold text-amber-800">
+          <div class="rounded-lg border border-border bg-warning-surface p-3 [overflow-wrap:anywhere]">
+            <div class="text-sm font-semibold text-warning">
               <%= entry.code %>
             </div>
-            <div class="text-sm font-semibold text-amber-800">
+            <div class="text-sm text-text">
               <%= entry.name %>
             </div>
-            <div class="text-sm text-amber-700">
+            <div class="text-sm text-text-secondary">
               Group: <%= entry.group || "None" %>
             </div>
-            <div class="text-sm text-amber-700">
+            <div class="text-sm tabular-nums text-text-secondary">
               Seats: <%= entry.seats %>
             </div>
           </div>
         <% end %>
       </div>
-    <% end %>
+    </section>
 
-    <details :if={search} class="my-4 rounded-lg border border-slate-200 p-3 text-sm text-slate-700">
-      <summary class="cursor-pointer font-medium">Search details</summary>
+    <details :if={search} class="group mt-4 rounded-lg border border-border p-3 text-sm text-text-secondary">
+      <summary class={[button_classes(:tertiary, :compact), "list-none [&::-webkit-details-marker]:hidden"]}>
+        <.icon name="hero-chevron-right-mini" class="h-4 w-4 group-open:rotate-90" />
+        Search details
+      </summary>
       <p class="mt-2">
         Distance range <%= search["distance_range"] %> ·
         Search budget <%= search["search_budget"] %> ·
@@ -83,9 +99,9 @@
   </div>
 </div>
 
-<div id="tab-pane-1" class="hidden">
-  <div class="min-h-screen p-0 mt-4">
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+<div id="tab-pane-1" role="tabpanel" aria-labelledby="tab-1" tabindex="0" class="hidden">
+  <div>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <%= for entry <- Enum.sort_by(@result.assigned, & &1.code) do %>
         <.ticket_card
           production_name={@production_name}
@@ -107,7 +123,7 @@
     </div>
   </div>
   
-  <!-- Print-only container: 2 columns x 4 rows = 8 tickets per page -->
+  <!-- Ticket printing retains its fixed columns and row height. -->
   <div class="print-container" style="--rows: 5; --row-height:57mm">
     <%= for entry <- Enum.sort_by(@result.assigned, & &1.code) do %>
       <.ticket_card
@@ -130,21 +146,16 @@
   </div>
 </div>
 
-<div id="tab-pane-2" class="hidden">
-  <div class="reservation-cards grid grid-cols-1 md:grid-cols-3 gap-4 min-h-screen p-0 mt-4">
+<div id="tab-pane-2" role="tabpanel" aria-labelledby="tab-2" tabindex="0" class="hidden">
+  <div class="reservation-cards grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     <%= for reservation <- @active_reservations do %>
       <.reservation_card reservation={reservation} />
     <% end %>
   </div>
 </div>
 
-<div id="tab-pane-3" class="hidden">
-  <div class="print-container min-h-screen p-0 mt-4">
-    <.reservations_table assigned={@result.assigned} />
-  </div>
-  <div class="min-h-screen p-0 mt-4">
-    <.reservations_table assigned={@result.assigned} />
-  </div>
+<div id="tab-pane-3" role="tabpanel" aria-labelledby="tab-3" tabindex="0" class="hidden">
+  <.reservations_table assigned={@result.assigned} />
 </div>
 
 <style>
@@ -209,30 +220,39 @@
       border-right: 1px solid black !important;
      }
 
-     #tab-pane-3.block .print-container {
-      display: block !important;
+    #tab-pane-3.block [data-listing-table],
+    #tab-pane-3.block [data-listing-table] * {
+      visibility: visible !important;
+    }
 
+    #tab-pane-3.block [data-listing-table] {
       position: absolute !important;
       top: 0 !important;
       left: 5mm !important;
       width: 200mm !important;
-      
-      margin: 0 !important;
-      padding: 0 !important;
-     }
+      overflow: visible;
+      container-type: normal;
+    }
 
-     #tab-pane-3.block .print-container table {
-       width: 100%;
-       table-layout: fixed;
-     }
+    #tab-pane-3.block table {
+      width: 100%;
+      min-width: 0;
+      table-layout: fixed;
+    }
 
-     #tab-pane-3.block .print-container th,
-     #tab-pane-3.block .print-container td {
-       padding: 1mm 2mm;
-       font-size: 10px;
-       white-space: normal;
-       overflow-wrap: anywhere;
-     }
+    #tab-pane-3.block th,
+    #tab-pane-3.block td {
+      padding: 1mm 2mm;
+      font-size: 10px;
+      line-height: normal;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    #tab-pane-3.block td > div {
+      min-height: 0;
+      padding: 0;
+    }
 
     #tab-pane-2.block .reservation-cards,
     #tab-pane-2.block .reservation-cards * {
@@ -262,14 +282,36 @@
 </style>
 
 <script>
-function showTab(tabIndex, tabCount) {
-  for (let i = 0; i < tabCount; i++) {
-    document.getElementById('tab-' + i).className = 
-      'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300';
-    document.getElementById('tab-pane-' + i).className = 'hidden';
-  }
-  document.getElementById('tab-' + tabIndex).className = 
-    'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-blue-500 text-blue-600';
-  document.getElementById('tab-pane-' + tabIndex).className = 'block';
+const allocationTabs = Array.from(document.querySelectorAll('#allocation-tabs [role="tab"]'));
+
+function showTab(tabIndex) {
+  allocationTabs.forEach((tab, index) => {
+    const selected = index === tabIndex;
+    const panel = document.getElementById(tab.getAttribute('aria-controls'));
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    panel.classList.toggle('hidden', !selected);
+    panel.classList.toggle('block', selected);
+  });
 }
+
+document.getElementById('allocation-tabs').addEventListener('keydown', (event) => {
+  const index = allocationTabs.indexOf(event.target);
+  const count = allocationTabs.length;
+  let next;
+
+  if (index === -1) return;
+
+  switch (event.key) {
+    case 'ArrowLeft': next = (index + count - 1) % count; break;
+    case 'ArrowRight': next = (index + 1) % count; break;
+    case 'Home': next = 0; break;
+    case 'End': next = count - 1; break;
+    default: return;
+  }
+
+  event.preventDefault();
+  showTab(next);
+  allocationTabs[next].focus();
+});
 </script>

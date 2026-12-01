@@ -10,19 +10,19 @@ defmodule SeatyReservationWeb.ReservationController do
   alias SeatyReservation.Mailer
 
   def index(conn, params) do
-    event = if event_id = params["event_id"], do: Events.get_event!(event_id)
+    event = if event_id = params["event_id"], do: Events.get_event!(event_id, preload: [:production])
     event_id = event && event.id
     search = if is_binary(params["q"]), do: String.trim(params["q"]), else: ""
     todo_only = params["todo"] == "1"
 
     events =
-      [event | Events.get_all_future()]
+      [event | Events.get_all_future(preload: [:production])]
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq_by(& &1.id)
       |> Enum.sort_by(& &1.datetime, NaiveDateTime)
 
     render(conn, :index,
-      reservations: Reservations.list_reservations_for_overview(event_id, search, todo_only),
+      reservations: Reservations.list_reservations_for_overview(event_id, todo_only),
       todo_only: todo_only,
       todo_count: Reservations.count_open_follow_ups(event_id),
       events: events,

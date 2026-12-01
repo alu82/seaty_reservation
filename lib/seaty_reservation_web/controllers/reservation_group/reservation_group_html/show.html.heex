@@ -1,54 +1,55 @@
-<.header>
-  <%= if @group, do: "Group #{@group.number}", else: "Create seating group" %>
+<.page_header>
+  <%= if @group, do: "Seating group #{@group.number}", else: "Create seating group" %>
   <:subtitle>Event <%= @event.code %> · <%= format_datetime(@event.datetime) %></:subtitle>
-</.header>
+</.page_header>
 
 <.form
   :if={@editable}
   for={%{}}
   action={if @group, do: ~p"/events/#{@event}/reservation_groups/#{@group}/review", else: ~p"/events/#{@event}/reservation_groups/review"}
   method="post"
-  data-group-picker
-  class="mt-6 space-y-5"
+  class="space-y-8"
 >
-  <div class="max-w-md">
-    <.input type="search" name="group_search" label="Find by name, code, or comment" value="" />
-  </div>
-
   <section :if={@group} aria-labelledby="current-members-heading">
-    <h2 id="current-members-heading" class="text-xl font-bold">Current members</h2>
-    <.bookings_table id="group-members" reservations={@members} selected={@selected} editable />
+    <.section_header id="current-members-heading">Current members</.section_header>
+    <.bookings_table id="group-members" label="Current members" reservations={@members} selected={@selected} editable />
   </section>
 
-  <section aria-labelledby="available-reservations-heading">
-    <h2 id="available-reservations-heading" class="text-xl font-bold">Available reservations</h2>
-    <.bookings_table :if={@available != []} id="available-reservations" reservations={@available} selected={@selected} editable />
-    <p :if={@available == []} class="mt-4 text-slate-500">No available reservations.</p>
+  <section aria-labelledby="available-reservations-heading" data-group-available>
+    <.section_header id="available-reservations-heading">Available reservations</.section_header>
+    <div :if={@available != []} hidden data-group-search class="mb-4 max-w-xs">
+      <.search_input id="group-search" label="Find by name, code, or comment" />
+      <span class="sr-only" aria-live="polite" data-group-search-status></span>
+    </div>
+    <.bookings_table id="available-reservations" label="Available reservations" reservations={@available} selected={@selected} editable />
+    <div :if={@available != []} hidden data-group-search-empty>
+      <.empty_state>No reservations match your search.</.empty_state>
+    </div>
   </section>
 
-  <.button>Review group</.button>
+  <.button type="submit">Review group</.button>
 </.form>
 
-<section :if={!@editable} aria-labelledby="group-members-heading" class="mt-10">
-  <h2 id="group-members-heading" class="text-xl font-bold">Current members</h2>
-  <.bookings_table id="group-members" reservations={@members} />
+<section :if={!@editable} aria-labelledby="group-members-heading">
+  <.section_header id="group-members-heading">Current members</.section_header>
+  <.bookings_table id="group-members" label="Current members" reservations={@members} />
 </section>
 
-<section :if={@group && @editable} aria-labelledby="group-settings-heading" class="mt-16 border-t border-zinc-200 pt-6">
-  <h2 id="group-settings-heading" class="text-xl font-bold">Group settings</h2>
-  <.form for={%{}} action={~p"/events/#{@event}/reservation_groups/#{@group}/priority"} method="patch" class="my-4 flex flex-wrap items-end gap-3">
-    <.input type="number" name="priority" label="Priority" value={List.first(@members) && hd(@members).prio} required />
-    <.button>Set priority</.button>
+<section :if={@group && @editable} aria-labelledby="group-settings-heading" class="mt-8">
+  <.section_header id="group-settings-heading">Group settings</.section_header>
+  <.form for={%{}} action={~p"/events/#{@event}/reservation_groups/#{@group}/priority"} method="patch" class="mb-4 flex flex-wrap items-end gap-3">
+    <.input type="number" id="group-priority" name="priority" label="Priority" value={List.first(@members) && hd(@members).prio} required />
+    <.button type="submit" variant={:secondary}>Set priority</.button>
   </.form>
-
-  <.link
-    href={~p"/events/#{@event}/reservation_groups/#{@group}"}
-    method="delete"
-    data-confirm="Delete this group and keep its reservations?"
-    class="text-sm font-semibold text-red-700"
-  >
-    Delete group
-  </.link>
 </section>
+
+<.delete_section
+  :if={@group && @editable && Authorization.delete?(Authorization.can(@current_user.role), ReservationGroup)}
+  action={~p"/events/#{@event}/reservation_groups/#{@group}"}
+  label="Delete seating group"
+  confirm="Delete this group and keep its reservations?"
+>
+  Deleting this group keeps its reservations and their priorities.
+</.delete_section>
 
 <.back navigate={~p"/reservations?event_id=#{@event.id}"}>Back to reservations</.back>

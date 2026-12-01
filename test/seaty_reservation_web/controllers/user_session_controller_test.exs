@@ -13,6 +13,7 @@ defmodule SeatyReservationWeb.UserSessionControllerTest do
       response = html_response(conn, 200)
       assert response =~ "Log in"
       assert response =~ "Forgot your password?"
+      assert response =~ ~s(<html lang="en")
     end
 
     test "redirects if already logged in", %{conn: conn, user: user} do
@@ -34,9 +35,12 @@ defmodule SeatyReservationWeb.UserSessionControllerTest do
       # Now do a logged in request and assert on the menu
       conn = get(conn, ~p"/")
       response = html_response(conn, 200)
-      assert Floki.find(Floki.parse_document!(response), "body > ul") != []
-      assert response =~ ~p"/users/settings"
-      assert response =~ ~p"/users/log_out"
+      document = Floki.parse_document!(response)
+      navigation = "body > nav[aria-label='Main navigation']"
+      paths = [~p"/productions", ~p"/events", ~p"/reservations", ~p"/users/settings", ~p"/users/log_out"]
+      assert Floki.attribute(document, "#{navigation} > ul > li > a", "href") == paths
+      assert Floki.attribute(document, "#{navigation} details ul > li > a", "href") == paths
+      assert Floki.attribute(document, "header img", "src") == [~p"/images/logo.svg"]
     end
 
     test "logs the user in with remember me", %{conn: conn, user: user} do

@@ -9,7 +9,37 @@ defmodule SeatyReservationWeb.ReservationHTML do
 
   defp can_create_group?(user), do: Authorization.can(user.role) |> Authorization.create?(ReservationGroup)
 
-  defp can_edit_reservation?(user), do: Authorization.can(user.role) |> Authorization.update?(Reservation)
+  defp reservation_event_labels(reservations) do
+    reservations
+    |> Enum.map(& &1.event)
+    |> Enum.uniq_by(& &1.id)
+    |> event_tab_labels()
+    |> Map.new(fn {event, label, subtitle} -> {event.id, {label, subtitle}} end)
+  end
+
+  defp event_tab_labels(events) do
+    show_productions = length(Enum.uniq_by(events, & &1.production_id)) > 1
+
+    tabs =
+      for event <- events do
+        label = "#{event.code} · #{format_datetime(event.datetime)}"
+        production = if show_productions && event.production, do: event.production.name
+        {event, {label, production}}
+      end
+
+    counts = Enum.frequencies_by(tabs, &elem(&1, 1))
+
+    for {event, {label, production} = key} <- tabs do
+      subtitle =
+        if counts[key] > 1 do
+          Enum.join(Enum.reject([production, "Event #{event.id}"], &is_nil/1), " · ")
+        else
+          production
+        end
+
+      {event, label, subtitle}
+    end
+  end
 
   defp reservation_filter_path(event, search, todo_only) do
     ~p"/reservations?#{reservation_filter_params(event, search, todo_only)}"
@@ -28,6 +58,79 @@ defmodule SeatyReservationWeb.ReservationHTML do
   defp field_text(value) when value in [nil, ""], do: "—"
   defp field_text(value), do: value
 
+  attr :reservation, Reservation, required: true
+  attr :can_edit, :boolean, required: true
+  attr :list_params, :map, required: true
+  attr :empty_label, :string, default: nil
+
+  defp reservation_flags(assigns) do
+    reservation = assigns.reservation
+    cancelled = reservation.seats == 0
+
+    assigns =
+      assign(assigns,
+        cancelled: cancelled,
+        needs_follow_up: !cancelled && reservation.follow_up_status == :open,
+        show_follow_up_action: assigns.can_edit && !cancelled,
+        show_preferred_row: String.trim(reservation.preferred_row || "") != ""
+      )
+
+    ~H"""
+    <div class="flex flex-wrap items-center gap-1">
+      <%= if @show_follow_up_action do %>
+        <% {label, status} = follow_up_action(@reservation.follow_up_status) %>
+        <.form
+          for={%{}}
+          action={~p"/reservations/#{@reservation}/follow_up?#{@list_params}"}
+          method="patch"
+        >
+          <.button
+            type="submit"
+            variant={:tertiary}
+            size={:icon}
+            name="status"
+            value={status}
+            aria-label="To do"
+            aria-pressed={to_string(@needs_follow_up)}
+            title={label}
+          >
+            <.icon
+              name={if @needs_follow_up, do: "hero-flag-solid", else: "hero-flag"}
+              class={["h-5 w-5", if(@needs_follow_up, do: "text-warning", else: "text-text-secondary")]}
+            />
+          </.button>
+        </.form>
+      <% else %>
+        <span
+          :if={@needs_follow_up}
+          role="img"
+          aria-label="To do"
+          title="To do"
+          class="inline-flex h-8 w-8 items-center justify-center text-warning"
+        >
+          <.icon name="hero-flag-solid" class="h-5 w-5" />
+        </span>
+      <% end %>
+      <.entity_tag_link
+        :if={@reservation.reservation_group_id}
+        href={~p"/events/#{@reservation.event_id}/reservation_groups/#{@reservation.reservation_group_id}"}
+      >
+        Group <%= @reservation.group %>
+      </.entity_tag_link>
+      <.preferred_row_indicator :if={@show_preferred_row} value={@reservation.preferred_row} />
+      <span :if={@cancelled} class="rounded-md bg-surface-hover px-2 py-1 text-xs font-medium text-text-secondary">
+        Cancelled
+      </span>
+      <span
+        :if={@empty_label && !(@show_follow_up_action || @needs_follow_up || @show_preferred_row || @reservation.reservation_group_id || @cancelled)}
+        class="text-sm text-text-secondary"
+      >
+        <%= @empty_label %>
+      </span>
+    </div>
+    """
+  end
+
   attr :value, :string, required: true
 
   defp preferred_row_indicator(assigns) do
@@ -42,41 +145,43 @@ defmodule SeatyReservationWeb.ReservationHTML do
         do: Enum.map(parsed, &elem(&1, 0)),
         else: []
 
-    assigns = assign(assigns, :rows, rows)
+    {balcony_section, _} = List.last(Room.sections())
+    balcony_rows = Enum.filter(rows, &(Room.section(&1) == balcony_section))
+    tooltip = "Preferred row: #{assigns.value}"
+
+    description =
+      case balcony_rows do
+        [] -> tooltip
+        [row] -> "#{tooltip}. Balcony row: #{row}"
+        rows -> "#{tooltip}. Balcony rows: #{Enum.join(rows, ", ")}"
+      end
+
+    assigns = assign(assigns, rows: rows, tooltip: tooltip, description: description)
 
     ~H"""
     <span
       :if={@rows != []}
       class="inline-flex min-w-0 items-center"
       role="img"
-      aria-label={"Preferred row: #{@value}"}
-      title={"Preferred row: #{@value}"}
+      aria-label={@description}
+      title={@tooltip}
     >
       <.row_indicator rows={@rows} class="h-6 w-12" />
     </span>
-    <div :if={@rows == []} class="max-w-40 text-sm text-zinc-700 [overflow-wrap:anywhere]">
+    <div :if={@rows == []} class="max-w-40 text-sm text-text-secondary [overflow-wrap:anywhere]">
       <span class="sr-only">Preferred row: </span><%= @value %>
     </div>
     """
   end
 
-  defp reservation_control_class(active) do
-    [
-      "inline-flex min-h-10 items-center rounded-lg border px-3 py-1.5 text-sm font-semibold leading-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900",
-      if(active,
-        do: "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-700",
-        else: "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
-      )
-    ]
-  end
-
   attr :label, :string, required: true
+  attr :class, :string, default: nil
   slot :inner_block, required: true
 
   defp reservation_field(assigns) do
     ~H"""
-    <div class="min-w-0">
-      <dt class="mb-1 text-xs font-medium text-zinc-600"><%= @label %></dt>
+    <div class={["min-w-0", @class]}>
+      <dt class="mb-1 text-xs font-medium text-text-muted"><%= @label %></dt>
       <dd class="[overflow-wrap:anywhere]"><%= render_slot(@inner_block) %></dd>
     </div>
     """

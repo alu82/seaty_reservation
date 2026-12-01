@@ -1,4 +1,4 @@
-<.simple_form :let={f} for={@changeset} action={@action}>
+<.simple_form compact :let={f} for={@changeset} action={@action}>
   <.error :if={@changeset.action}>
     <%= gettext(
       "Ein Fehler ist aufgetreten. Bitte überprüfen Sie Ihre Eingabe und versuchen Sie es erneut."
@@ -15,7 +15,9 @@
     required
   />
 
-  <div id="event-form-fields" class="space-y-8" hidden>
+  <p id="reservation-availability-status" class="sr-only" role="status"></p>
+
+  <div id="event-form-fields" class="space-y-4" hidden>
     <.input
       field={f[:seats]}
       type="number"
@@ -24,11 +26,11 @@
       max="20"
       required
     />
-    <p id="insufficient-seats-message" class="text-sm text-amber-800" hidden>
+    <p id="insufficient-seats-message" class="rounded-lg bg-warning-surface p-3 text-warning" hidden>
       <%= gettext("There are not enough seats available to book for your party.") %>
     </p>
-    <.input field={f[:name]} type="text" label={gettext("Name")} required />
-    <.input field={f[:contact]} type="email" label={gettext("E-Mail")} required />
+    <.input field={f[:name]} type="text" label={gettext("Name")} autocomplete="name" required />
+    <.input field={f[:contact]} type="email" label={gettext("E-Mail")} autocomplete="email" required />
     <.input
       field={f[:comment]}
       type="textarea"
@@ -41,6 +43,7 @@
       }
     />
     <fieldset id="waitlist-fields" class="space-y-4" hidden disabled>
+      <legend class="text-sm font-semibold text-text"><%= gettext("Waitlist") %></legend>
       <.input
         type="select"
         id="waitlist-notice"
@@ -65,26 +68,22 @@
         label={gettext("Balcony seating would also work for me.")}
       />
     </fieldset>
-    <div class="text-sm text-zinc-600">
-      Informationen zu unseren Datenschutzpraktiken finden sich in unseren
-      <.link class="underline" href="https://www.suedtiroler-volksbuehne.de/page/imprint">
-        Datenschutzbestimmungen.
+    <p class="text-text-secondary">
+      <.link class={link_classes(:inline)} href="https://www.suedtiroler-volksbuehne.de/page/imprint">
+        <%= gettext("Privacy policy") %>
       </.link>
-    </div>
+    </p>
   </div>
+
+  <p id="inactive-event-message" class="rounded-lg bg-warning-surface p-3 text-warning" hidden>
+    <%= gettext("Reservations are closed for this performance. Any remaining tickets are available at the box office.") %>
+  </p>
 
   <:actions>
     <.button id="submit-button" disabled class="hidden"><%= gettext("Reservieren") %></.button>
     <.button id="join-waitlist" name="intent" value="waitlist" disabled class="hidden"><%= gettext("Join waiting list") %></.button>
   </:actions>
 
-  <div id="inactive-event-message" hidden>
-    <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-base text-amber-800 font-medium">
-      <p class="text-sm font-medium text-amber-800">
-        Für diese Aufführung können keine Plätze mehr reserviert werden. Die Karten für die noch freien Plätze können Sie gerne direkt an der Abendkasse kaufen.
-      </p>
-    </div>
-  </div>
 </.simple_form>
 
 <script>
@@ -94,10 +93,12 @@
     const eventFormFields = document.getElementById('event-form-fields');
     const inactiveEventMessage = document.getElementById('inactive-event-message');
     const insufficientSeatsMessage = document.getElementById('insufficient-seats-message');
+    const availabilityStatus = document.getElementById('reservation-availability-status');
     const submitButton = document.getElementById('submit-button');
     const joinButton = document.getElementById('join-waitlist');
     const seats = eventFormFields.querySelector('input[type="number"]');
     const waitlistFields = document.getElementById('waitlist-fields');
+    const waitlistLegend = waitlistFields.querySelector('legend');
 
     function updateAvailability() {
       const event = availability[eventSelect.value];
@@ -115,6 +116,10 @@
       submitButton.disabled = !canBook;
       joinButton.classList.toggle('hidden', !canJoin);
       joinButton.disabled = !canJoin;
+
+      const notice = [inactiveEventMessage, insufficientSeatsMessage, waitlistFields].find(element => !element.hidden);
+      const status = (notice === waitlistFields ? waitlistLegend : notice)?.textContent.trim() || '';
+      if (availabilityStatus.textContent !== status) availabilityStatus.textContent = status;
     }
 
     seats.addEventListener('input', updateAvailability);

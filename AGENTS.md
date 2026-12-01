@@ -53,6 +53,61 @@ Controllers delegate business logic to contexts.
 - Extend existing contexts before creating new ones.
 - Prefer conventional Phoenix and Ecto patterns over custom abstractions.
 
+## UI/UX
+
+The admin interface is a functional management tool. Prioritize clarity, information density, consistency, accessibility, and efficient workflows over decorative design.
+
+### Design System
+
+- Follow the design system documented in `docs/design-system.md`.
+- Preserve the existing visual identity and petrol-colored branding.
+- Use semantic design tokens instead of hardcoded colors.
+- Reuse shared components in `lib/seaty_reservation_web/components/`.
+- Extend existing components before introducing new ones.
+- Use Tailwind and existing frontend dependencies. Do not introduce additional UI frameworks.
+
+### Interactive Elements
+
+- Maintain a clear hierarchy between primary, secondary, tertiary, and destructive actions.
+- Generally use only one visually dominant primary action per page.
+- Distinguish navigation, filters, statuses, and actions visually and semantically.
+- Use consistent link styling, icon sizes, and interaction states.
+- Keep frequently used actions directly accessible.
+- Use contextual menus for less frequently used row actions where appropriate.
+- Preserve authorization checks and destructive action safeguards.
+
+### Layout and Typography
+
+- Use consistent page headers, section headers, spacing, typography, and border radii.
+- Prefer compact layouts with sufficient information density.
+- Avoid excessive whitespace, decorative cards, shadows, and unnecessary animations.
+- Use sentence case for headings, labels, and buttons.
+- Follow the localization rules in the Development section.
+
+### Listings
+
+- Use consistent table styling across administrative listing pages.
+- Prefer expandable table rows for records with additional details.
+- Align numeric columns consistently.
+- Use subtle row highlighting only when it communicates a meaningful state.
+- Make relevant operational information immediately visible.
+- Adapt listings and toolbars appropriately for smaller screens.
+
+### Accessibility
+
+- Ensure keyboard navigation and visible focus states.
+- Use semantic HTML and accessible names for interactive elements.
+- Provide tooltips for ambiguous icon-only controls.
+- Do not rely on color alone to communicate meaning.
+- Ensure sufficient color contrast.
+
+### Implementation
+
+- Keep presentation logic in the web layer and business logic in contexts.
+- Preserve existing functionality, authorization, and domain rules when refactoring UI components.
+- Treat mockups in `docs/mockups/` as visual references, not pixel-perfect specifications.
+- Update the design-system documentation when introducing or changing shared design conventions.
+
 ## Domain Rules
 
 ### Event
@@ -194,6 +249,8 @@ Customer-facing text must use Gettext with both German and English translations.
 - `mix.exs` — dependencies
 - `config/runtime.exs` — production configuration
 - `build-deploy.sh` — production build
+- `docs/design-system.md` — UI/UX conventions, design tokens, and shared components
+- `docs/mockups/` — visual references for UI implementation
 
 ## Constraints
 
