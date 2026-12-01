@@ -316,6 +316,27 @@ defmodule SeatyReservationWeb.CoreComponents do
     ]
   end
 
+  @doc "Renders a compact entity link for metadata and associated records."
+  attr :href, :string, required: true
+  slot :inner_block, required: true
+
+  def entity_tag_link(assigns) do
+    ~H"""
+    <.link
+      href={@href}
+      class={[
+        "inline-flex max-w-full cursor-pointer items-center justify-center rounded border border-interactive/40 bg-transparent px-2 py-0.5",
+        "text-compact font-medium text-interactive no-underline [overflow-wrap:anywhere]",
+        "hover:border-interactive hover:bg-selected active:border-interactive-hover active:bg-selected",
+        "focus-visible:border-interactive focus-visible:bg-selected",
+        "[@media(pointer:coarse)]:min-h-control-compact [@media(pointer:coarse)]:min-w-11"
+      ]}
+    >
+      <%= render_slot(@inner_block) %>
+    </.link>
+    """
+  end
+
   @doc """
   Renders an input with label and error messages.
 
@@ -786,6 +807,7 @@ defmodule SeatyReservationWeb.CoreComponents do
   attr :rows, :list, required: true
   attr :row_id, :any, default: nil, doc: "the function for generating the row id"
   attr :scroll, :boolean, default: false, doc: "allow the table to shrink to its intrinsic minimum width"
+  attr :reflow, :boolean, default: false, doc: "retain explicit table roles when CSS changes the display layout"
   attr :row_click, :any, default: nil, doc: "the function for handling phx-click on each row"
   attr :expand_label, :any, default: nil, doc: "the function for naming the disclosure for each mapped row"
 
@@ -796,6 +818,7 @@ defmodule SeatyReservationWeb.CoreComponents do
   slot :col, required: true do
     attr :label, :string
     attr :numeric, :boolean
+    attr :class, :string
   end
 
   slot :action, doc: "the slot for showing user actions in the last table column"
@@ -828,27 +851,29 @@ defmodule SeatyReservationWeb.CoreComponents do
           <table
             id={@expandable? && @id}
             phx-update={@expandable? && @stream? && "stream"}
+            role={@reflow && "table"}
             class={["w-full text-sm text-text", !@scroll && "min-w-[30rem]"]}
           >
-            <thead id={"#{@id}-head"} class="bg-surface-muted text-left text-compact text-text-secondary">
-              <tr class="border-b border-border">
-                <th :if={@expandable?} scope="col" class="w-px px-2 py-2 sm:px-3">
+            <thead id={"#{@id}-head"} role={@reflow && "rowgroup"} class="bg-surface-muted text-left text-compact text-text-secondary">
+              <tr role={@reflow && "row"} class="border-b border-border">
+                <th :if={@expandable?} role={@reflow && "columnheader"} scope="col" class="w-px px-2 py-2 sm:px-3">
                   <span class="sr-only">Details</span>
                 </th>
                 <th
                   :for={col <- @col}
+                  role={@reflow && "columnheader"}
                   scope="col"
-                  class={["px-2 py-2 font-medium sm:px-3", col[:numeric] && "text-right"]}
+                  class={["px-2 py-2 font-medium sm:px-3", col[:numeric] && "text-right", col[:class]]}
                 >
                   <%= col[:label] %>
                 </th>
-                <th :if={@action != []} scope="col" class="w-px px-2 py-2 text-right font-medium sm:px-3">
+                <th :if={@action != []} role={@reflow && "columnheader"} scope="col" class="w-px px-2 py-2 text-right font-medium sm:px-3">
                   Actions
                 </th>
               </tr>
             </thead>
             <%= if @expandable? do %>
-              <tbody :for={row <- @rows} id={@row_id.(row)}>
+              <tbody :for={row <- @rows} id={@row_id.(row)} role={@reflow && "rowgroup"}>
                 <% item = @row_item.(row) %>
                 <.table_row
                   id={"#{@row_id.(row)}-summary"}
@@ -857,9 +882,10 @@ defmodule SeatyReservationWeb.CoreComponents do
                   action={@action}
                   details_id={"#{@row_id.(row)}-details"}
                   expand_label={@expand_label.(item)}
+                  reflow={@reflow}
                 />
-                <tr id={"#{@row_id.(row)}-details"} hidden class="border-b border-border bg-surface-muted">
-                  <td colspan={@colspan} class="p-0">
+                <tr id={"#{@row_id.(row)}-details"} role={@reflow && "row"} hidden class="border-b border-border bg-surface-muted">
+                  <td role={@reflow && "cell"} colspan={@colspan} class="p-0">
                     <div class="sticky left-0 max-w-[100cqw] px-3 py-4 sm:px-4">
                       <%= render_slot(@details, item) %>
                     </div>
@@ -867,7 +893,7 @@ defmodule SeatyReservationWeb.CoreComponents do
                 </tr>
               </tbody>
             <% else %>
-              <tbody id={@id} phx-update={@stream? && "stream"}>
+              <tbody id={@id} role={@reflow && "rowgroup"} phx-update={@stream? && "stream"}>
                 <.table_row
                   :for={row <- @rows}
                   id={@row_id && @row_id.(row)}
@@ -875,6 +901,7 @@ defmodule SeatyReservationWeb.CoreComponents do
                   click={@row_click && @row_click.(row)}
                   col={@col}
                   action={@action}
+                  reflow={@reflow}
                 />
               </tbody>
             <% end %>
@@ -893,12 +920,14 @@ defmodule SeatyReservationWeb.CoreComponents do
     ~H"""
     <tr
       id={@id}
+      role={@reflow && "row"}
+      data-table-summary={@reflow && not is_nil(@details_id)}
       class={[
         "border-b border-border hover:bg-surface-hover",
         @details_id && "[&:has([data-table-expand][aria-expanded=true])]:bg-selected"
       ]}
     >
-      <td :if={@details_id} class="px-2 sm:px-3">
+      <td :if={@details_id} role={@reflow && "cell"} data-table-disclosure={@reflow} class="px-2 sm:px-3">
         <.button
           type="button"
           variant={:tertiary}
@@ -915,18 +944,20 @@ defmodule SeatyReservationWeb.CoreComponents do
       </td>
       <td
         :for={col <- @col}
+        role={@reflow && "cell"}
         phx-click={@click}
         class={[
           "px-2 sm:px-3",
           col[:numeric] && "whitespace-nowrap text-right tabular-nums",
-          @click && "cursor-pointer"
+          @click && "cursor-pointer",
+          col[:class]
         ]}
       >
         <div class={["flex min-h-table-row items-center py-1", col[:numeric] && "justify-end"]}>
           <div class="min-w-0"><%= render_slot(col, @item) %></div>
         </div>
       </td>
-      <td :if={@action != []} class="px-2 text-right sm:px-3">
+      <td :if={@action != []} role={@reflow && "cell"} data-table-actions={@reflow} class="px-2 text-right sm:px-3">
         <div class="flex min-h-table-row items-start justify-end gap-1 whitespace-nowrap py-2">
           <%= render_slot(@action, @item) %>
         </div>

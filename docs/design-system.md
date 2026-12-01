@@ -309,6 +309,10 @@ Entity links must remain recognizable as interactive elements.
 
 Where color contrast alone does not sufficiently distinguish links from surrounding text, use a persistent underline or another suitable non-color indicator.
 
+### Entity tag links
+
+Use `CoreComponents.entity_tag_link/1` for compact metadata and associated resource references, such as a seating group inside reservation flags. Apply the border, background, and padding to the native link so the entire tag is clickable. Use medium-weight 13 px interactive text without an underline, a transparent resting surface, a brand-tinted border, and a pointer cursor. Hover and press apply the selected surface and a stronger border to the whole tag. Keyboard focus uses the shared outline around the tag. On coarse pointers, the compact tag has a minimum width of 44 px and a minimum height of 32 px. In expandable listings, activating an entity tag follows its destination and the disclosure button controls expansion.
+
 ### Inline Links
 
 Links within prose or explanatory text should be underlined by default.
@@ -632,7 +636,7 @@ Align column headers with their corresponding content.
 
 Use tabular numerals for comparable numeric values.
 
-Use `CoreComponents.table/1` for staff listings. The `:numeric` column attribute aligns both the heading and values to the right. Give the table's scroll region a descriptive `label` so it can be reached by keyboard on narrow screens. Keep one set of columns across viewport sizes.
+Use `CoreComponents.table/1` for staff listings. The `:numeric` column attribute aligns both the heading and values to the right. Give the table's scroll region a descriptive `label` so it can be reached by keyboard on narrow screens. Use the table's `reflow` option to retain explicit table roles when a responsive layout changes the display of native table elements.
 
 ### Row Actions
 
@@ -870,7 +874,13 @@ Provide global Expand all and Collapse all controls as tertiary utility actions.
 
 Preserve existing flags and seating-related indicators.
 
+Display To do first, the seating group link second, and the preferred row indicator third.
+
 Use consistent icon sizes, semantic colors, and accessible descriptions.
+
+The reservation attention flag uses the shared tertiary icon button in the desktop Flags column and mobile Flags section. Both resting states have a transparent background. Use a 20 px outlined flag in secondary text color for inactive and a 20 px filled flag in warning color for active. Keep the shared hover and press surfaces, visible keyboard focus, and 44 × 44 px target for coarse pointers. Keep the action tooltip and use `aria-pressed` to expose the state. Readers see the filled warning icon as a read-only indicator.
+
+The preferred row indicator uses the same compact SVG on desktop and mobile. The balcony shows four equal vertical bars in row order above a straight platform outlined in secondary text color. Highlight selected rows with the interactive token and use the muted border token for the other rows. The accessible description identifies the preferred rows and specifies which are on the balcony.
 
 Do not invent new reservation states solely for presentation purposes.
 
@@ -897,7 +907,9 @@ Preserve existing:
 
 Pay particular attention to existing LiveView streams, DOM IDs, event handlers, and row updates.
 
-The reservation listing scrolls horizontally on narrow screens. Each disclosure controls a muted detail row immediately below its summary. The same columns, labels, and actions are available across viewport sizes. Expanded fields fit the visible width of the scroll region and stack on mobile.
+Below the `sm` breakpoint, the summary places the disclosure on the left, the linked reservation code above the guest name, the right-aligned seat count, and the contextual menu at the far right. These five elements make up the mobile summary. Open summaries use the selected surface, and subtle horizontal dividers separate records.
+
+Expanded mobile details use a muted surface and begin with a Flags section. It uses the same controls, indicators, and seating group link as the desktop Flags column, in the same order. The flags wrap as needed. A divider separates them from the metadata, where priority and creation date sit side by side and email, comments, and event information span the full width. Each disclosure controls the detail row immediately below its summary at every viewport size.
 
 ## 17. Seating Groups
 
@@ -1093,7 +1105,8 @@ Use existing Tailwind breakpoints.
 - Stack page headers and actions where necessary
 - Use horizontally scrollable resource tabs
 - Allow search and filter controls to wrap
-- Stack expanded reservation details and keep wide tables within horizontal scroll regions
+- Reflow the reservation listing into compact rows and stack its expanded details
+- Keep other wide tables within horizontal scroll regions
 - Ensure important actions remain accessible
 - Provide adequate touch targets
 

@@ -75,10 +75,13 @@ defmodule SeatyReservationWeb.AllocationControllerTest do
 
     balcony_diagrams = Floki.find(doc, "#tab-pane-0 svg:has(rect[data-row='10'])")
     assert length(balcony_diagrams) == 4
+    assert Floki.text(Floki.find(doc, "#tab-pane-0")) =~ "Balcony Row 10"
 
     for {diagram, row} <- Enum.zip(balcony_diagrams, 10..13) do
+      assert [_] = Floki.find(diagram, "path.stroke-text-secondary[fill=none]")
       assert Floki.attribute(diagram, "rect", "data-row") == ["10", "11", "12", "13"]
       assert Floki.attribute(diagram, "rect", "x") == ["6", "8", "10", "12"]
+      assert length(Floki.find(diagram, "rect[y='2'][width='1'][height='3'].fill-border")) == 3
       assert Floki.attribute(diagram, "rect.fill-interactive", "data-row") == [to_string(row)]
     end
   end

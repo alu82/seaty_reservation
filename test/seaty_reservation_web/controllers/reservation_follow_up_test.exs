@@ -44,6 +44,9 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     assert [row] = Floki.find(reader_doc, "#reservations > tbody > tr:first-child")
     assert Floki.find(row, "button[name=status], a[href*='/edit']") == []
     assert Floki.find(row, "[role=img][aria-label='To do'] .hero-flag-solid") != []
+    assert [mobile_flags] = Floki.find(reader_doc, "#reservation-#{match.id}-details .reservation-detail-flags")
+    assert [_] = Floki.find(mobile_flags, "[role=img][aria-label='To do'] .hero-flag-solid")
+    assert Floki.find(mobile_flags, "button[name=status]") == []
     assert Floki.text(reader_doc) =~ "To do (2)"
     assert Floki.attribute(reader_doc, "button[name=todo]", "aria-pressed") == ["true"]
 
@@ -62,18 +65,26 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
     list_params = Map.put(params, :from_list, "1")
     action = ~p"/reservations/#{match}/follow_up?#{list_params}"
     editor_filtered = get(editor, ~p"/reservations?#{params}") |> html_response(200) |> Floki.parse_document!()
-    assert [flag] = Floki.find(editor_filtered, "#reservations button[name=status][aria-label='To do']")
-    assert Floki.attribute(flag, "aria-pressed") == ["true"]
-    assert Floki.attribute(flag, "value") == ["done"]
-    assert Floki.find(flag, ".hero-flag-solid") != []
+    for selector <- ["td.reservation-flags", ".reservation-detail-flags"] do
+      assert [flag_section] = Floki.find(editor_filtered, "#reservations #{selector}")
+      assert Floki.attribute(flag_section, "form", "action") == [action]
+      assert [flag] = Floki.find(flag_section, "button[name=status][aria-label='To do']")
+      assert Floki.attribute(flag, "aria-pressed") == ["true"]
+      assert Floki.attribute(flag, "value") == ["done"]
+      assert Floki.attribute(flag, "title") == ["Mark done"]
+      assert Floki.find(flag, ".hero-flag-solid.h-5.w-5.text-warning") != []
+      assert Floki.find(flag, "*.bg-warning-surface") == []
+    end
 
     assert_overview_redirect(patch(editor, action, status: "done"), params)
     assert Reservations.get_reservation!(match.id).follow_up_status == :done
 
     editor_doc = get(editor, ~p"/reservations") |> html_response(200) |> Floki.parse_document!()
     for label <- ["Flag", "Reopen"] do
-      assert [_] =
-               Floki.find(editor_doc, "#reservations button[title='#{label}'][value=open][aria-pressed=false] .hero-flag")
+      flags = Floki.find(editor_doc, "#reservations button[title='#{label}'][value=open][aria-pressed=false]")
+      assert [_, _] = flags
+      assert [_, _] = Floki.find(flags, ".hero-flag.h-5.w-5.text-text-secondary")
+      assert Floki.find(flags, "*.bg-warning-surface") == []
     end
 
     assert_overview_redirect(patch(editor, action, status: "open"), params)
@@ -84,9 +95,11 @@ defmodule SeatyReservationWeb.ReservationFollowUpTest do
       |> html_response(200)
       |> Floki.parse_document!()
 
-    assert [row] = Floki.find(cancelled_doc, "#reservations > tbody > tr:first-child")
-    assert row |> Floki.find("td:nth-child(6)") |> Floki.text() =~ "Cancelled"
-    assert Floki.find(row, "button[name=status]") == []
+    for selector <- ["td.reservation-flags", ".reservation-detail-flags"] do
+      assert [flags] = Floki.find(cancelled_doc, "#reservations #{selector}")
+      assert Floki.text(flags) =~ "Cancelled"
+      assert Floki.find(flags, "button[name=status]") == []
+    end
   end
 
   test "regular edits stay open and saving with completion is atomic", %{conn: conn} do

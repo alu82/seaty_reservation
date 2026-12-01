@@ -98,76 +98,28 @@
   id="reservations"
   label="Reservations"
   class="mt-4"
+  reflow
   rows={@reservations}
   row_id={&"reservation-#{&1.id}"}
   expand_label={&"Details for reservation #{&1.code}"}
 >
-  <:col :let={reservation} label="Priority" numeric><%= reservation.prio %></:col>
-  <:col :let={reservation} label="Reservation code">
+  <:col :let={reservation} label="Priority" class="reservation-priority" numeric><%= reservation.prio %></:col>
+  <:col :let={reservation} label="Reservation code" class="reservation-code">
     <.link href={~p"/reservations/#{reservation}?token=#{reservation.token}"} class={link_classes(:entity)}>
       <%= reservation.code %>
     </.link>
   </:col>
-  <:col :let={reservation} label="Name">
-    <div class="min-w-[7rem] [overflow-wrap:anywhere]">
+  <:col :let={reservation} label="Name" class="reservation-name">
+    <div class="sm:min-w-[7rem] [overflow-wrap:anywhere]">
       <%= reservation.name %>
     </div>
   </:col>
-  <:col :let={reservation} label="Seats" numeric><%= reservation.seats %></:col>
-  <:col :let={reservation} label="Flags">
-    <% cancelled = reservation.seats == 0 %>
-    <% needs_follow_up = reservation.seats > 0 && reservation.follow_up_status == :open %>
-    <div class="flex flex-wrap items-center gap-1">
-      <%= if can_edit && !cancelled do %>
-        <% {label, status} = follow_up_action(reservation.follow_up_status) %>
-        <.form
-          for={%{}}
-          action={~p"/reservations/#{reservation}/follow_up?#{list_params}"}
-          method="patch"
-        >
-          <.button
-            type="submit"
-            variant={:tertiary}
-            size={:icon}
-            name="status"
-            value={status}
-            aria-label="To do"
-            aria-pressed={to_string(needs_follow_up)}
-            title={label}
-            class={needs_follow_up && "bg-warning-surface"}
-          >
-            <.icon
-              name={if needs_follow_up, do: "hero-flag-solid", else: "hero-flag"}
-              class={if needs_follow_up, do: "h-5 w-5 text-warning", else: "h-5 w-5"}
-            />
-          </.button>
-        </.form>
-      <% else %>
-        <span
-          :if={needs_follow_up}
-          role="img"
-          aria-label="To do"
-          title="To do"
-          class="inline-flex h-8 w-8 items-center justify-center text-warning"
-        >
-          <.icon name="hero-flag-solid" class="h-5 w-5" />
-        </span>
-      <% end %>
-      <.preferred_row_indicator
-        :if={String.trim(reservation.preferred_row || "") != ""}
-        value={reservation.preferred_row}
-      />
-      <.link
-        :if={reservation.reservation_group_id}
-        href={~p"/events/#{reservation.event_id}/reservation_groups/#{reservation.reservation_group_id}"}
-        class={[link_classes(:entity), "whitespace-nowrap"]}
-      >
-        Group <%= reservation.group %>
-      </.link>
-      <span :if={cancelled} class="rounded-md bg-surface-hover px-2 py-1 text-xs font-medium text-text-secondary">
-        Cancelled
-      </span>
-    </div>
+  <:col :let={reservation} label="Seats" class="reservation-seats" numeric>
+    <%= reservation.seats %>
+    <span class="sm:hidden" aria-hidden="true"><%= if reservation.seats == 1, do: "seat", else: "seats" %></span>
+  </:col>
+  <:col :let={reservation} label="Flags" class="reservation-flags">
+    <.reservation_flags reservation={reservation} can_edit={can_edit} list_params={list_params} />
   </:col>
   <:action :let={reservation}>
     <.row_actions id={"reservation-#{reservation.id}-actions"} label={"Reservation #{reservation.code}"}>
@@ -200,18 +152,26 @@
     </.row_actions>
   </:action>
   <:details :let={reservation}>
-    <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+    <div class="reservation-detail-flags mb-3 border-b border-border pb-3 sm:hidden" role="group" aria-label="Flags">
+      <p class="mb-1 text-xs font-medium text-text-muted" aria-hidden="true">Flags</p>
+      <.reservation_flags reservation={reservation} can_edit={can_edit} list_params={list_params} empty_label="None" />
+    </div>
+    <dl class="grid grid-cols-2 gap-x-6 gap-y-3">
+      <.reservation_field label="Priority" class="sm:hidden">
+        <span class="tabular-nums"><%= reservation.prio %></span>
+      </.reservation_field>
       <.reservation_field label="Created on">
         <span class="tabular-nums"><%= format_datetime(reservation.inserted_at) %></span>
       </.reservation_field>
-      <.reservation_field label="Email"><%= reservation.contact %></.reservation_field>
+      <.reservation_field label="Email" class="col-span-2 sm:col-span-1"><%= reservation.contact %></.reservation_field>
       <.reservation_field
         :for={{label, comment} <- [{"Comment", reservation.comment}, {"Internal comment", reservation.internal_comment}]}
         label={label}
+        class="col-span-2 sm:col-span-1"
       >
         <span class="whitespace-pre-wrap"><%= field_text(comment) %></span>
       </.reservation_field>
-      <.reservation_field :if={is_nil(@event)} label="Event">
+      <.reservation_field :if={is_nil(@event)} label="Event" class="col-span-2 sm:col-span-1">
         <% {label, subtitle} = Map.fetch!(overview_events, reservation.event_id) %>
         <.link href={reservation_filter_path(reservation.event, @search, @todo_only)} class={link_classes(:inline)}>
           <%= label %>

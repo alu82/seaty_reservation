@@ -58,6 +58,79 @@ defmodule SeatyReservationWeb.ReservationHTML do
   defp field_text(value) when value in [nil, ""], do: "—"
   defp field_text(value), do: value
 
+  attr :reservation, Reservation, required: true
+  attr :can_edit, :boolean, required: true
+  attr :list_params, :map, required: true
+  attr :empty_label, :string, default: nil
+
+  defp reservation_flags(assigns) do
+    reservation = assigns.reservation
+    cancelled = reservation.seats == 0
+
+    assigns =
+      assign(assigns,
+        cancelled: cancelled,
+        needs_follow_up: !cancelled && reservation.follow_up_status == :open,
+        show_follow_up_action: assigns.can_edit && !cancelled,
+        show_preferred_row: String.trim(reservation.preferred_row || "") != ""
+      )
+
+    ~H"""
+    <div class="flex flex-wrap items-center gap-1">
+      <%= if @show_follow_up_action do %>
+        <% {label, status} = follow_up_action(@reservation.follow_up_status) %>
+        <.form
+          for={%{}}
+          action={~p"/reservations/#{@reservation}/follow_up?#{@list_params}"}
+          method="patch"
+        >
+          <.button
+            type="submit"
+            variant={:tertiary}
+            size={:icon}
+            name="status"
+            value={status}
+            aria-label="To do"
+            aria-pressed={to_string(@needs_follow_up)}
+            title={label}
+          >
+            <.icon
+              name={if @needs_follow_up, do: "hero-flag-solid", else: "hero-flag"}
+              class={["h-5 w-5", if(@needs_follow_up, do: "text-warning", else: "text-text-secondary")]}
+            />
+          </.button>
+        </.form>
+      <% else %>
+        <span
+          :if={@needs_follow_up}
+          role="img"
+          aria-label="To do"
+          title="To do"
+          class="inline-flex h-8 w-8 items-center justify-center text-warning"
+        >
+          <.icon name="hero-flag-solid" class="h-5 w-5" />
+        </span>
+      <% end %>
+      <.entity_tag_link
+        :if={@reservation.reservation_group_id}
+        href={~p"/events/#{@reservation.event_id}/reservation_groups/#{@reservation.reservation_group_id}"}
+      >
+        Group <%= @reservation.group %>
+      </.entity_tag_link>
+      <.preferred_row_indicator :if={@show_preferred_row} value={@reservation.preferred_row} />
+      <span :if={@cancelled} class="rounded-md bg-surface-hover px-2 py-1 text-xs font-medium text-text-secondary">
+        Cancelled
+      </span>
+      <span
+        :if={@empty_label && !(@show_follow_up_action || @needs_follow_up || @show_preferred_row || @reservation.reservation_group_id || @cancelled)}
+        class="text-sm text-text-secondary"
+      >
+        <%= @empty_label %>
+      </span>
+    </div>
+    """
+  end
+
   attr :value, :string, required: true
 
   defp preferred_row_indicator(assigns) do
@@ -72,15 +145,26 @@ defmodule SeatyReservationWeb.ReservationHTML do
         do: Enum.map(parsed, &elem(&1, 0)),
         else: []
 
-    assigns = assign(assigns, :rows, rows)
+    {balcony_section, _} = List.last(Room.sections())
+    balcony_rows = Enum.filter(rows, &(Room.section(&1) == balcony_section))
+    tooltip = "Preferred row: #{assigns.value}"
+
+    description =
+      case balcony_rows do
+        [] -> tooltip
+        [row] -> "#{tooltip}. Balcony row: #{row}"
+        rows -> "#{tooltip}. Balcony rows: #{Enum.join(rows, ", ")}"
+      end
+
+    assigns = assign(assigns, rows: rows, tooltip: tooltip, description: description)
 
     ~H"""
     <span
       :if={@rows != []}
       class="inline-flex min-w-0 items-center"
       role="img"
-      aria-label={"Preferred row: #{@value}"}
-      title={"Preferred row: #{@value}"}
+      aria-label={@description}
+      title={@tooltip}
     >
       <.row_indicator rows={@rows} class="h-6 w-12" />
     </span>
@@ -91,11 +175,12 @@ defmodule SeatyReservationWeb.ReservationHTML do
   end
 
   attr :label, :string, required: true
+  attr :class, :string, default: nil
   slot :inner_block, required: true
 
   defp reservation_field(assigns) do
     ~H"""
-    <div class="min-w-0">
+    <div class={["min-w-0", @class]}>
       <dt class="mb-1 text-xs font-medium text-text-muted"><%= @label %></dt>
       <dd class="[overflow-wrap:anywhere]"><%= render_slot(@inner_block) %></dd>
     </div>

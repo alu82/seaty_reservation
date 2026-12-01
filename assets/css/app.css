@@ -18,3 +18,72 @@ pre {
   white-space: pre-wrap;
   word-wrap: break-word;
 }
+
+@media (width < theme("screens.sm")) {
+  #reservations {
+    display: block;
+    min-width: 0;
+  }
+
+  #reservations > thead {
+    @apply sr-only;
+  }
+
+  #reservations > tbody,
+  #reservations > tbody > tr:not([hidden]),
+  #reservations > tbody > tr > td[colspan] {
+    display: block;
+  }
+
+  #reservations > tbody > tr[data-table-summary] {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) max-content 2.75rem;
+    grid-template-areas:
+      "disclosure code seats actions"
+      "disclosure name seats actions";
+    align-items: center;
+    column-gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  #reservations [data-table-summary] > td {
+    min-width: 0;
+    padding: 0;
+  }
+
+  #reservations [data-table-summary] > td > div {
+    min-height: 0;
+    padding: 0;
+  }
+
+  #reservations :is(.reservation-priority, .reservation-flags) {
+    display: none;
+  }
+
+  #reservations [data-table-disclosure] {
+    grid-area: disclosure;
+  }
+
+  #reservations .reservation-code {
+    grid-area: code;
+    overflow-wrap: anywhere;
+  }
+
+  #reservations .reservation-name {
+    grid-area: name;
+  }
+
+  #reservations .reservation-seats {
+    grid-area: seats;
+  }
+
+  #reservations [data-table-actions] {
+    grid-area: actions;
+  }
+
+  #reservations [data-table-disclosure] > button,
+  #reservations [data-row-actions-trigger] {
+    width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

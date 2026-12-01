@@ -198,13 +198,17 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert Floki.find(Floki.parse_document!(empty), "button[data-reservation-details]") == []
     end
 
-    test "renders one heading row and gives each disclosure its adjacent detail row", %{conn: conn} do
+    test "renders one accessible table with the summary and detail fields for both layouts", %{conn: conn} do
       first = event_fixture(%{code: "MAT", datetime: ~N[2025-10-11 15:00:00]})
       second = event_fixture(%{code: "MAT", datetime: ~N[2025-10-11 15:00:00]})
-      bookings = Enum.map([first, second], &reservation_fixture(%{"event_id" => &1.id}))
+      bookings = [
+        reservation_fixture(%{"event_id" => first.id, "seats" => 1}),
+        reservation_fixture(%{"event_id" => second.id, "seats" => 2})
+      ]
+
       list = get(editor_conn(conn), ~p"/reservations") |> html_response(200) |> Floki.parse_document!()
 
-      assert [_] = Floki.find(list, "#reservations > thead > tr")
+      assert [_] = Floki.find(list, "#reservations[role=table] > thead[role=rowgroup] > tr[role=row]")
       assert Enum.map(Floki.find(list, "#reservations th"), &(&1 |> Floki.text() |> String.trim())) ==
                ["Details", "Priority", "Reservation code", "Name", "Seats", "Flags", "Actions"]
       assert length(Floki.find(list, "#reservations th.text-right")) == 3
@@ -214,11 +218,24 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
         id = "reservation-#{booking.id}-details"
         assert [toggle] = Floki.find(row, "button[data-table-expand][aria-expanded=false][aria-controls='#{id}']")
         assert Floki.attribute(toggle, "aria-label") == ["Details for reservation #{booking.code}"]
+        assert Floki.attribute(row, "role") == ["row"]
+        assert [_] = Floki.find(row, "td[data-table-disclosure][role=cell]")
+        assert [_] = Floki.find(row, "td[data-table-actions][role=cell] button[data-row-actions-trigger]")
+        assert Floki.text(Floki.find(row, "td.reservation-seats span[aria-hidden=true]")) ==
+                 if(booking.seats == 1, do: "seat", else: "seats")
+
         assert Floki.attribute(details, "id") == [id]
         assert [_] = Floki.find(list, "tr##{id}[hidden].bg-surface-muted > td[colspan=7]")
+        assert [_] = Floki.find(details, ".reservation-detail-flags[aria-label=Flags] + dl.grid-cols-2")
         assert Enum.map(Floki.find(details, "dt"), &Floki.text/1) ==
-                 ["Created on", "Email", "Comment", "Internal comment", "Event"]
-        assert Floki.text(Floki.find(row, "td:nth-child(4)")) |> String.trim() == booking.name
+                 ["Priority", "Created on", "Email", "Comment", "Internal comment", "Event"]
+
+        assert Enum.map(Floki.find(details, "dl > .col-span-2 dt"), &Floki.text/1) ==
+                 ["Email", "Comment", "Internal comment", "Event"]
+
+        assert Floki.text(Floki.find(details, ~s(div[class~="sm:hidden"] dd))) |> String.trim() ==
+                 to_string(booking.prio)
+        assert Floki.text(Floki.find(row, "td.reservation-name")) |> String.trim() == booking.name
         assert Floki.text(details) =~ "MAT · 11.10.2025 15:00"
         assert Floki.text(details) =~ "Event #{booking.event_id}"
         assert Floki.attribute(details, "a[href^='/reservations?event_id=']", "href") ==

@@ -36,19 +36,29 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     assert reservations_at < groups_at
 
     all_doc = Floki.parse_document!(all)
-    badges = Floki.find(all_doc, "#reservations tr:first-child td:nth-child(6) a")
-    assert Enum.map(badges, &(Floki.text(&1) |> String.trim())) == List.duplicate("Group 1", 4)
-    assert Floki.attribute(badges, "href") == [first_path, first_path, second_path, second_path]
+    for selector <- ["td.reservation-flags", ".reservation-detail-flags"] do
+      badges = Floki.find(all_doc, "#reservations #{selector} a")
+      assert Enum.map(badges, &(Floki.text(&1) |> String.trim())) == List.duplicate("Group 1", 4)
+      assert Floki.attribute(badges, "href") == [first_path, first_path, second_path, second_path]
+      assert length(Floki.find(badges, "a.text-compact.text-interactive.border.bg-transparent.no-underline[href]:not([role])")) == 4
+      assert Floki.find(badges, "a > *") == []
+    end
+
+    assert Floki.find(all_doc, "#reservations td[colspan] dl a[href*='/reservation_groups/']") == []
     assert Floki.attribute(all_doc, "#reservations [role=menu] a:has(.hero-user-group)", "href") ==
              [first_path, first_path, second_path, second_path]
 
-    for {row, expected_rows} <-
-          Enum.zip(Floki.find(all_doc, "#reservations > tbody > tr:first-child"), [
-            ["2", "5", "10", "13"], ["11", "12"], ["2", "5", "10", "13"], ["11", "12"]
-          ]) do
-      assert Floki.attribute(row, "rect.fill-interactive", "data-row") == expected_rows
-      assert Floki.attribute(row, "[role=img] + a", "href") != []
-      assert Floki.find(row, "form:has(button[aria-pressed=true]) + [role=img]") != []
+    expected_rows = [["2", "5", "10", "13"], ["11", "12"], ["2", "5", "10", "13"], ["11", "12"]]
+
+    for selector <- ["td.reservation-flags", ".reservation-detail-flags"] do
+      for {flags, rows} <- Enum.zip(Floki.find(all_doc, "#reservations #{selector}"), expected_rows) do
+        assert Floki.attribute(flags, "rect.fill-interactive", "data-row") == rows
+        preferred = "Preferred row: #{Enum.join(rows, ", ")}"
+        balcony = rows |> Enum.take(-2) |> Enum.join(", ")
+        assert Floki.attribute(flags, "span[role=img]", "aria-label") == ["#{preferred}. Balcony rows: #{balcony}"]
+        assert Floki.attribute(flags, "span[role=img]", "title") == [preferred]
+        assert [_] = Floki.find(flags, "form:has(button[aria-pressed=true]) + a[href] + [role=img]")
+      end
     end
 
     assert Floki.text(Floki.find(all_doc, "nav a[aria-current=page]")) =~ "All events"
@@ -65,6 +75,7 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     refute Floki.text(Floki.find(filtered, "header")) =~ "MAT · 11.10.2025 15:00"
     assert Floki.text(Floki.find(filtered, "nav a[aria-current=page]")) =~ "MAT · 11.10.2025 15:00"
     assert Floki.attribute(filtered, "#groups tbody a:not([role=menuitem])", "href") == [first_path]
+    assert [_] = Floki.find(filtered, "#groups tbody a.text-interactive.underline")
     assert Enum.map(Floki.find(filtered, "#groups tbody td:not(:last-child)"), &(Floki.text(&1) |> String.trim())) ==
              ["Group 1", "2", "5", "992"]
 

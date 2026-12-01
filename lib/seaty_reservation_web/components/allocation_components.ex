@@ -41,11 +41,14 @@ defmodule SeatyReservationWeb.AllocationComponents do
   * assigned - List of assigned seats for this row (maps with :row, :seat, :code, :name)
   """
   def row(assigns) do
+    {balcony_section, _} = List.last(Room.sections())
+    assigns = assign(assigns, :balcony?, Room.section(assigns.row_number) == balcony_section)
+
     ~H"""
     <div class="min-w-0 overflow-hidden rounded-lg border border-border bg-surface">
       <div class="px-2 py-3">
         <div class="flex items-center justify-center text-center font-semibold text-text">
-          Row <%= @row_number %>
+          <span><span :if={@balcony?} class="sr-only">Balcony </span>Row <%= @row_number %></span>
           <.row_indicator rows={[@row_number]} class="w-20 h-10" />
         </div>
       </div>
@@ -157,7 +160,7 @@ defmodule SeatyReservationWeb.AllocationComponents do
         />
       </svg>
       <svg :if={Enum.any?(@rows, &(&1 in @balcony))} class={@class} viewBox="0 0 20 10">
-        <path d="M4 5.5v1l2 1h8l2-1v-1" fill="none" class="stroke-border-strong" />
+        <path d="M3.5 6.5h13M4.5 6.5V8h11V6.5" fill="none" stroke-width="0.55" class="stroke-text-secondary" />
         <rect
           :for={{row, index} <- Enum.with_index(@balcony)}
           data-row={row}
