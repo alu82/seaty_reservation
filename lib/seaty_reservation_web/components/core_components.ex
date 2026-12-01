@@ -114,9 +114,9 @@ defmodule SeatyReservationWeb.CoreComponents do
       role="alert"
       class={[
         "fixed top-2 right-2 w-80 sm:w-96 z-50 rounded-lg p-3 ring-1",
-        @kind == :info && "bg-emerald-50 text-emerald-800 ring-emerald-500 fill-cyan-900",
-        @kind == :warning && "bg-amber-50 text-amber-900 ring-amber-500",
-        @kind == :error && "bg-rose-50 text-rose-900 shadow-md ring-rose-500 fill-rose-900"
+        @kind == :info && "bg-success-surface text-success ring-success",
+        @kind == :warning && "bg-warning-surface text-warning ring-warning",
+        @kind == :error && "bg-danger-surface text-danger shadow-md ring-danger"
       ]}
       {@rest}
     >
@@ -126,8 +126,8 @@ defmodule SeatyReservationWeb.CoreComponents do
         <%= @title %>
       </p>
       <p class="mt-2 text-sm leading-5"><%= msg %></p>
-      <button type="button" class="group absolute top-1 right-1 p-2" aria-label={gettext("close")}>
-        <.icon name="hero-x-mark-solid" class="h-5 w-5 opacity-40 group-hover:opacity-70" />
+      <button type="button" class="absolute top-1 right-1 rounded-md p-2 hover:bg-surface-hover" aria-label={gettext("close")}>
+        <.icon name="hero-x-mark-solid" class="h-4 w-4" />
       </button>
     </div>
     """
@@ -155,7 +155,7 @@ defmodule SeatyReservationWeb.CoreComponents do
       phx-connected={hide("#client-error")}
       hidden
     >
-      Attempting to reconnect <.icon name="hero-arrow-path" class="ml-1 h-3 w-3 animate-spin" />
+      Attempting to reconnect <.icon name="hero-arrow-path" class="ml-1 h-3 w-3 motion-safe:animate-spin" />
     </.flash>
 
     <.flash
@@ -167,7 +167,7 @@ defmodule SeatyReservationWeb.CoreComponents do
       hidden
     >
       Hang in there while we get back on track
-      <.icon name="hero-arrow-path" class="ml-1 h-3 w-3 animate-spin" />
+      <.icon name="hero-arrow-path" class="ml-1 h-3 w-3 motion-safe:animate-spin" />
     </.flash>
     """
   end
@@ -198,7 +198,7 @@ defmodule SeatyReservationWeb.CoreComponents do
   def simple_form(assigns) do
     ~H"""
     <.form :let={f} for={@for} as={@as} {@rest}>
-      <div class="mt-10 space-y-8 bg-white">
+      <div class="mt-10 space-y-8 bg-surface">
         <%= render_slot(@inner_block, f) %>
         <div :for={action <- @actions} class="mt-2 flex items-center justify-between gap-6">
           <%= render_slot(action, f) %>
@@ -227,8 +227,9 @@ defmodule SeatyReservationWeb.CoreComponents do
     <button
       type={@type}
       class={[
-        "phx-submit-loading:opacity-75 rounded-lg bg-zinc-900 hover:bg-zinc-700 py-2 px-3",
-        "text-sm font-semibold leading-6 text-white active:text-white/80",
+        primary_button_classes(),
+        "disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-muted",
+        "phx-click-loading:cursor-wait phx-submit-loading:cursor-wait phx-submit-loading:disabled:cursor-wait",
         @class
       ]}
       {@rest}
@@ -236,6 +237,14 @@ defmodule SeatyReservationWeb.CoreComponents do
       <%= render_slot(@inner_block) %>
     </button>
     """
+  end
+
+  @doc "Returns the shared primary action classes for buttons and links."
+  def primary_button_classes do
+    [
+      "min-h-control rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-surface",
+      "hover:bg-primary-hover active:shadow-inner motion-safe:transition-colors [@media(pointer:coarse)]:min-h-control-touch"
+    ]
   end
 
   @doc """
@@ -303,7 +312,7 @@ defmodule SeatyReservationWeb.CoreComponents do
 
     ~H"""
     <div phx-feedback-for={@name}>
-      <label class="flex items-center gap-4 text-sm leading-6 text-zinc-600">
+      <label class="flex items-center gap-4 text-sm leading-6 text-text-secondary [@media(pointer:coarse)]:min-h-control-touch">
         <input type="hidden" name={@name} value="false" />
         <input
           type="checkbox"
@@ -311,7 +320,7 @@ defmodule SeatyReservationWeb.CoreComponents do
           name={@name}
           value="true"
           checked={@checked}
-          class="rounded border-zinc-300 text-zinc-900 focus:ring-0"
+          class="rounded border-border-strong text-interactive focus:ring-0 focus-visible:outline-interactive disabled:cursor-not-allowed disabled:bg-surface-muted"
           {@rest}
         />
         <%= @label %>
@@ -328,7 +337,13 @@ defmodule SeatyReservationWeb.CoreComponents do
       <select
         id={@id}
         name={@name}
-        class="mt-2 block w-full rounded-md border border-gray-300 bg-white shadow-sm focus:border-zinc-400 focus:ring-0 sm:text-sm"
+        class={[
+          "mt-2 block min-h-control w-full rounded-md bg-surface py-1.5 text-text sm:text-sm [@media(pointer:coarse)]:min-h-control-touch",
+          "focus:ring-0 focus-visible:outline-interactive disabled:cursor-not-allowed disabled:bg-surface-muted",
+          "phx-no-feedback:border-border-strong phx-no-feedback:focus:border-interactive",
+          @errors == [] && "border-border-strong focus:border-interactive",
+          @errors != [] && "border-danger focus:border-danger"
+        ]}
         multiple={@multiple}
         {@rest}
       >
@@ -348,10 +363,11 @@ defmodule SeatyReservationWeb.CoreComponents do
         id={@id}
         name={@name}
         class={[
-          "mt-2 block w-full rounded-lg text-zinc-900 focus:ring-0 sm:text-sm sm:leading-6",
-          "min-h-[6rem] phx-no-feedback:border-zinc-300 phx-no-feedback:focus:border-zinc-400",
-          @errors == [] && "border-zinc-300 focus:border-zinc-400",
-          @errors != [] && "border-rose-400 focus:border-rose-400"
+          "mt-2 block min-h-[6rem] w-full rounded-md bg-surface text-text placeholder:text-text-muted sm:text-sm",
+          "focus:ring-0 focus-visible:outline-interactive disabled:cursor-not-allowed disabled:bg-surface-muted",
+          "phx-no-feedback:border-border-strong phx-no-feedback:focus:border-interactive",
+          @errors == [] && "border-border-strong focus:border-interactive",
+          @errors != [] && "border-danger focus:border-danger"
         ]}
         {@rest}
       ><%= Phoenix.HTML.Form.normalize_value("textarea", @value) %></textarea>
@@ -371,10 +387,11 @@ defmodule SeatyReservationWeb.CoreComponents do
         id={@id}
         value={Phoenix.HTML.Form.normalize_value(@type, @value)}
         class={[
-          "mt-2 block w-full rounded-lg text-zinc-900 focus:ring-0 sm:text-sm sm:leading-6",
-          "phx-no-feedback:border-zinc-300 phx-no-feedback:focus:border-zinc-400",
-          @errors == [] && "border-zinc-300 focus:border-zinc-400",
-          @errors != [] && "border-rose-400 focus:border-rose-400"
+          "mt-2 block min-h-control w-full rounded-md bg-surface py-1.5 text-text placeholder:text-text-muted sm:text-sm [@media(pointer:coarse)]:min-h-control-touch",
+          "focus:ring-0 focus-visible:outline-interactive disabled:cursor-not-allowed disabled:bg-surface-muted",
+          "phx-no-feedback:border-border-strong phx-no-feedback:focus:border-interactive",
+          @errors == [] && "border-border-strong focus:border-interactive",
+          @errors != [] && "border-danger focus:border-danger"
         ]}
         {@rest}
       />
@@ -391,7 +408,7 @@ defmodule SeatyReservationWeb.CoreComponents do
 
   def label(assigns) do
     ~H"""
-    <label for={@for} class="block text-sm font-semibold leading-6 text-zinc-800">
+    <label for={@for} class="block text-sm font-medium leading-6 text-text">
       <%= render_slot(@inner_block) %>
     </label>
     """
@@ -404,8 +421,8 @@ defmodule SeatyReservationWeb.CoreComponents do
 
   def error(assigns) do
     ~H"""
-    <p class="mt-3 flex gap-3 text-sm leading-6 text-rose-600 phx-no-feedback:hidden">
-      <.icon name="hero-exclamation-circle-mini" class="mt-0.5 h-5 w-5 flex-none" />
+    <p class="mt-3 flex items-start gap-3 text-sm leading-6 text-danger phx-no-feedback:hidden">
+      <.icon name="hero-exclamation-circle-mini" class="mt-1 h-4 w-4 flex-none" />
       <%= render_slot(@inner_block) %>
     </p>
     """

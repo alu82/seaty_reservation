@@ -3,9 +3,9 @@
   <:actions>
     <.link
       href={~p"/reservations/new"}
-      class="inline-flex items-center rounded-lg bg-zinc-900 px-3 py-2 text-sm font-semibold leading-6 text-white hover:bg-zinc-700 active:text-white/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+      class={["inline-flex items-center", primary_button_classes()]}
     >
-      New Reservation
+      New reservation
     </.link>
   </:actions>
 </.header>
@@ -28,7 +28,7 @@
   </.link>
 </nav>
 
-<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-border bg-surface-muted p-3">
   <form action={~p"/reservations"} method="get" aria-label="Filter reservations by to-do status">
     <input :if={@event} type="hidden" name="event_id" value={@event.id} />
     <input :if={@search != ""} type="hidden" name="q" value={@search} />
@@ -53,10 +53,10 @@
       type="search"
       value={@search}
       placeholder="Search reservations"
-      class="min-h-10 min-w-0 flex-1 rounded-lg border-zinc-300 text-sm focus:border-zinc-500 focus:ring-zinc-500"
+      class="min-h-control min-w-0 flex-1 rounded-md border-border-strong bg-surface py-1.5 text-text placeholder:text-text-muted focus:border-interactive focus:ring-0 focus-visible:outline-interactive sm:text-sm [@media(pointer:coarse)]:min-h-control-touch"
     />
-    <.button type="submit" class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900">Search</.button>
-    <.link :if={@search != ""} href={reservation_filter_path(@event, "", @todo_only)} class="inline-flex min-h-10 items-center rounded-sm text-sm text-zinc-700 underline underline-offset-2 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Clear</.link>
+    <button type="submit" class={reservation_control_class(false)}>Search</button>
+    <.link :if={@search != ""} href={reservation_filter_path(@event, "", @todo_only)} class="inline-flex min-h-control items-center rounded-md text-sm text-interactive underline underline-offset-2 hover:text-interactive-hover [@media(pointer:coarse)]:min-h-control-touch">Clear</.link>
   </form>
   <% result_count = length(@reservations) %>
   <div :if={result_count > 0} role="group" aria-label="Reservation details view" class="flex flex-wrap gap-2">
@@ -115,9 +115,9 @@
               aria-pressed={to_string(needs_follow_up)}
               title={label}
               class={[
-                "inline-flex h-8 w-8 items-center justify-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
-                needs_follow_up && "text-yellow-500 hover:text-yellow-600",
-                !needs_follow_up && "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
+                "inline-flex h-8 w-8 items-center justify-center rounded-md",
+                needs_follow_up && "text-warning hover:bg-warning-surface",
+                !needs_follow_up && "text-text-muted hover:bg-surface-hover hover:text-text"
               ]}
             >
               <span aria-hidden="true">
@@ -131,7 +131,7 @@
             role="img"
             aria-label="To do"
             title="To do"
-            class="inline-flex h-8 w-8 items-center justify-center text-yellow-500"
+            class="inline-flex h-8 w-8 items-center justify-center text-warning"
           >
             <.icon name="hero-flag-solid" class="h-5 w-5" />
           </span>
@@ -208,8 +208,8 @@
 <section id="groups" aria-labelledby="groups-heading" class="mt-20">
   <h2 id="groups-heading" class="text-xl font-bold">Groups</h2>
   <div :if={@event && can_create_group?(@current_user)} class="my-4">
-    <.link href={~p"/events/#{@event}/reservation_groups/new"}>
-      <.button>Create seating group</.button>
+    <.link href={~p"/events/#{@event}/reservation_groups/new"} class={reservation_control_class(false)}>
+      Create seating group
     </.link>
   </div>
 

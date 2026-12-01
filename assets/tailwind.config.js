@@ -5,6 +5,8 @@ const plugin = require("tailwindcss/plugin")
 const fs = require("fs")
 const path = require("path")
 
+const primary = "#1B4048"
+
 module.exports = {
   content: [
     "./js/**/*.js",
@@ -21,8 +23,25 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: "#FD4F00",
-      }
+        primary: {DEFAULT: primary, hover: "#133239"},
+        interactive: {DEFAULT: "#286875", hover: primary},
+        selected: "#EAF2F3",
+        surface: {DEFAULT: "#FFFFFF", muted: "#F8FAFC", hover: "#F1F5F9"},
+        border: {DEFAULT: "#E2E8F0", strong: "#7D899B"},
+        text: {DEFAULT: "#1F2937", secondary: "#475569", muted: "#5B6B81"},
+        success: {DEFAULT: "#157A39", surface: "#F0FDF4"},
+        warning: {DEFAULT: "#995A07", surface: "#FEFCE8"},
+        danger: {DEFAULT: "#B91C1C", surface: "#FEF2F2"},
+      },
+      fontSize: {
+        compact: ["0.8125rem", {lineHeight: "1.25rem"}],
+      },
+      minHeight: ({theme}) => ({
+        "control-compact": theme("spacing.8"),
+        control: theme("spacing.9"),
+        "control-touch": theme("spacing.11"),
+        "table-row": theme("spacing.12"),
+      }),
     },
   },
   plugins: [

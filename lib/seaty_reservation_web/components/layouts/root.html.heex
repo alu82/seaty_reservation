@@ -14,13 +14,13 @@
     <script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}>
     </script>
   </head>
-  <body class="bg-white antialiased">
+  <body class="bg-surface font-sans text-text antialiased">
     <%= if @current_user do %>
       <ul class="relative z-10 flex items-center gap-4 px-4 sm:px-6 lg:px-8 justify-end">
         <li class="hidden md:block">
           <.link
             href={~p"/productions"}
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
+            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
           >
             Productions
           </.link>
@@ -28,7 +28,7 @@
         <li class="hidden md:block">
           <.link
             href={~p"/events"}
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
+            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
           >
             Events
           </.link>
@@ -36,7 +36,7 @@
         <li class="hidden md:block">
           <.link
             href={~p"/reservations"}
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
+            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
           >
             Reservations
           </.link>
@@ -44,7 +44,7 @@
         <li class="hidden md:block">
           <.link
             href={~p"/users/settings"}
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
+            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
           >
             Settings
           </.link>
@@ -53,22 +53,22 @@
           <.link
             href={~p"/users/log_out"}
             method="delete"
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
+            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
           >
             Logout
           </.link>
         </li>
 
         <details class="md:hidden relative">
-          <summary class="cursor-pointer text-zinc-900 text-2xl list-none">
+          <summary class="cursor-pointer text-text text-2xl list-none">
             ☰
           </summary>
-          <nav class="absolute right-0 mt-4 w-48 bg-white rounded-lg shadow-lg p-4">
-            <ul class="flex flex-col gap-4 text-zinc-900 text-base">
+          <nav class="absolute right-0 mt-4 w-48 bg-surface rounded-lg shadow-lg p-4">
+            <ul class="flex flex-col gap-4 text-text text-base">
               <li>
                 <.link
                   href={~p"/productions"}
-                  class="hover:text-zinc-700"
+                  class="hover:text-interactive"
                 >
                   Productions
                 </.link>
@@ -76,7 +76,7 @@
               <li>
                 <.link
                   href={~p"/events"}
-                  class="hover:text-zinc-700"
+                  class="hover:text-interactive"
                 >
                   Events
                 </.link>
@@ -84,7 +84,7 @@
               <li>
                 <.link
                   href={~p"/reservations"}
-                  class="hover:text-zinc-700"
+                  class="hover:text-interactive"
                 >
                   Reservations
                 </.link>
@@ -92,7 +92,7 @@
               <li>
                 <.link
                   href={~p"/users/settings"}
-                  class="hover:text-zinc-700"
+                  class="hover:text-interactive"
                 >
                   Settings
                 </.link>
@@ -101,7 +101,7 @@
                 <.link
                   href={~p"/users/log_out"}
                   method="delete"
-                  class="hover:text-zinc-700"
+                  class="hover:text-interactive"
                 >
                   Logout
                 </.link>

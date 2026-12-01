@@ -47,6 +47,21 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert html_response(conn, 200) =~ "Listing Reservations"
     end
 
+    test "new reservation is the primary action and search is a utility control", %{conn: conn} do
+      document =
+        conn
+        |> editor_conn()
+        |> get(~p"/reservations")
+        |> html_response(200)
+        |> Floki.parse_document!()
+
+      assert [link] = Floki.find(document, "main header a.bg-primary[href='/reservations/new']")
+      assert String.trim(Floki.text(link)) == "New reservation"
+      assert [] = Floki.find(link, "button")
+      assert [_] = Floki.find(document, "form[aria-label='Search reservations'] button[type=submit].bg-surface")
+      assert [_] = Floki.find(document, "nav a[aria-current=page].bg-selected")
+    end
+
     test "orders by performance time and descending priority across filters", %{conn: conn} do
       later = event_fixture(%{code: "AAA", datetime: ~N[2026-12-05 20:00:00]})
       earlier = event_fixture(%{code: "ZZZ", datetime: ~N[2026-12-04 20:00:00]})

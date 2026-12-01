@@ -62,10 +62,10 @@ defmodule SeatyReservationWeb.ReservationHTML do
 
   defp reservation_control_class(active) do
     [
-      "inline-flex min-h-10 items-center rounded-lg border px-3 py-1.5 text-sm font-semibold leading-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900",
+      "inline-flex min-h-control items-center rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-surface-hover [@media(pointer:coarse)]:min-h-control-touch",
       if(active,
-        do: "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-700",
-        else: "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100"
+        do: "border-interactive bg-selected text-interactive underline underline-offset-2",
+        else: "border-border-strong bg-surface text-text-secondary"
       )
     ]
   end
