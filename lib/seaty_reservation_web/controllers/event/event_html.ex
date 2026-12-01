@@ -3,6 +3,8 @@ defmodule SeatyReservationWeb.EventHTML do
   import SeatyReservationWeb.Commons
 
   alias SeatyReservation.Authorization
+  alias SeatyReservation.Allocations.Allocation
+  alias SeatyReservation.Events.Event
   alias SeatyReservation.Reservations.Reservation
 
   defp can_book_waitlist?(user), do: Authorization.update?(Authorization.can(user.role), Reservation)

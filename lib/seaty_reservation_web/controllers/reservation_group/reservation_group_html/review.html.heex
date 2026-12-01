@@ -3,7 +3,7 @@
   <:subtitle>Event <%= @event.code %> · <%= format_datetime(@event.datetime) %></:subtitle>
 </.header>
 
-<p :if={@review.dissolving} class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+<p :if={@review.dissolving} class="mt-4 rounded-lg bg-danger-surface p-3 text-sm text-danger">
   This change dissolves the group. All reservations keep their current priorities.
 </p>
 
@@ -42,8 +42,10 @@
   class="mt-6 flex flex-wrap items-center gap-4"
 >
   <input type="hidden" name="review_token" value={@review_token} />
-  <.button>Save group</.button>
-  <button type="button" onclick="history.back()" class="text-sm font-semibold text-zinc-900 hover:text-zinc-700">
-    <.icon name="hero-arrow-left-solid" class="h-3 w-3" /> Back to selection
-  </button>
+  <.button type="submit" variant={if @review.dissolving, do: :destructive_solid, else: :primary}>
+    <%= if @review.dissolving, do: "Dissolve group", else: "Save group" %>
+  </.button>
+  <.button type="button" variant={:tertiary} onclick="history.back()">
+    <.icon name="hero-arrow-left-mini" class="h-4 w-4" /> Back to selection
+  </.button>
 </.form>

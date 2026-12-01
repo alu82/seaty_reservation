@@ -3,7 +3,7 @@
   <:actions>
     <.link
       href={~p"/reservations/new"}
-      class={["inline-flex items-center", primary_button_classes()]}
+      class={button_classes(:primary)}
     >
       New reservation
     </.link>
@@ -14,7 +14,7 @@
   <.link
     href={reservation_filter_path(nil, @search, @todo_only)}
     aria-current={if is_nil(@event), do: "page"}
-    class={reservation_control_class(is_nil(@event))}
+    class={button_classes(:filter)}
   >
     All events
   </.link>
@@ -22,7 +22,7 @@
     :for={event <- @events}
     href={reservation_filter_path(event, @search, @todo_only)}
     aria-current={if @event && @event.id == event.id, do: "page"}
-    class={reservation_control_class(@event && @event.id == event.id)}
+    class={button_classes(:filter)}
   >
     <%= event.code %> · <%= format_datetime(event.datetime) %>
   </.link>
@@ -32,50 +32,64 @@
   <form action={~p"/reservations"} method="get" aria-label="Filter reservations by to-do status">
     <input :if={@event} type="hidden" name="event_id" value={@event.id} />
     <input :if={@search != ""} type="hidden" name="q" value={@search} />
-    <button
+    <.button
       type="submit"
+      variant={:filter}
       name="todo"
       value={if @todo_only, do: "0", else: "1"}
       aria-pressed={to_string(@todo_only)}
-      class={reservation_control_class(@todo_only)}
     >
-      <.icon name="hero-clock" class="mr-1 h-4 w-4" />To do (<%= @todo_count %>)
-    </button>
+      <.icon name={if @todo_only, do: "hero-check", else: "hero-clock"} class="h-4 w-4" />
+      To do (<%= @todo_count %>)
+    </.button>
   </form>
 
   <form action={~p"/reservations"} method="get" aria-label="Search reservations" class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:max-w-lg sm:flex-1">
     <input :if={@event} type="hidden" name="event_id" value={@event.id} />
     <input :if={@todo_only} type="hidden" name="todo" value="1" />
     <label for="reservation-search" class="sr-only">Search reservations</label>
-    <input
-      id="reservation-search"
-      name="q"
-      type="search"
-      value={@search}
-      placeholder="Search reservations"
-      class="min-h-control min-w-0 flex-1 rounded-md border-border-strong bg-surface py-1.5 text-text placeholder:text-text-muted focus:border-interactive focus:ring-0 focus-visible:outline-interactive sm:text-sm [@media(pointer:coarse)]:min-h-control-touch"
-    />
-    <button type="submit" class={reservation_control_class(false)}>Search</button>
-    <.link :if={@search != ""} href={reservation_filter_path(@event, "", @todo_only)} class="inline-flex min-h-control items-center rounded-md text-sm text-interactive underline underline-offset-2 hover:text-interactive-hover [@media(pointer:coarse)]:min-h-control-touch">Clear</.link>
+    <div class="relative min-w-0 flex-1">
+      <.icon name="hero-magnifying-glass" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+      <input
+        id="reservation-search"
+        name="q"
+        type="search"
+        value={@search}
+        placeholder="Search reservations"
+        class="min-h-control w-full rounded-md border-border-strong bg-surface py-1.5 pl-9 text-text placeholder:text-text-muted focus:border-interactive focus:ring-0 focus-visible:outline-interactive sm:text-sm [@media(pointer:coarse)]:min-h-control-touch"
+      />
+    </div>
+    <.button type="submit" variant={:secondary}>Search</.button>
+    <.link
+      :if={@search != ""}
+      href={reservation_filter_path(@event, "", @todo_only)}
+      class={button_classes(:tertiary, :icon)}
+      aria-label="Clear search"
+      title="Clear search"
+    >
+      <.icon name="hero-x-mark" class="h-5 w-5" />
+    </.link>
   </form>
   <% result_count = length(@reservations) %>
   <div :if={result_count > 0} role="group" aria-label="Reservation details view" class="flex flex-wrap gap-2">
-    <button
+    <.button
       type="button"
+      variant={:tertiary}
+      size={:compact}
       aria-controls="reservations"
       data-reservation-details="open"
-      class={reservation_control_class(false)}
     >
       Expand all
-    </button>
-    <button
+    </.button>
+    <.button
       type="button"
+      variant={:tertiary}
+      size={:compact}
       aria-controls="reservations"
       data-reservation-details="closed"
-      class={reservation_control_class(false)}
     >
       Collapse all
-    </button>
+    </.button>
   </div>
   <p id="reservation-result-count" class="ml-auto text-sm tabular-nums text-zinc-600">
     <%= result_count %> <%= if result_count == 1, do: "reservation", else: "reservations" %> shown
@@ -107,23 +121,22 @@
             action={~p"/reservations/#{reservation}/follow_up?#{list_params}"}
             method="patch"
           >
-            <button
+            <.button
               type="submit"
+              variant={:tertiary}
+              size={:icon}
               name="status"
               value={status}
               aria-label="To do"
               aria-pressed={to_string(needs_follow_up)}
               title={label}
-              class={[
-                "inline-flex h-8 w-8 items-center justify-center rounded-md",
-                needs_follow_up && "text-warning hover:bg-warning-surface",
-                !needs_follow_up && "text-text-muted hover:bg-surface-hover hover:text-text"
-              ]}
+              class={needs_follow_up && "bg-warning-surface"}
             >
-              <span aria-hidden="true">
-                <.icon name={if needs_follow_up, do: "hero-flag-solid", else: "hero-flag"} class="h-5 w-5" />
-              </span>
-            </button>
+              <.icon
+                name={if needs_follow_up, do: "hero-flag-solid", else: "hero-flag"}
+                class={if needs_follow_up, do: "h-5 w-5 text-warning", else: "h-5 w-5"}
+              />
+            </.button>
           </.form>
         <% else %>
           <span
@@ -140,7 +153,7 @@
         <.link
           :if={reservation.reservation_group_id}
           href={~p"/events/#{reservation.event_id}/reservation_groups/#{reservation.reservation_group_id}"}
-          class="rounded bg-teal-100 px-2 py-1 text-xs font-semibold text-teal-900 hover:bg-teal-200 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          class={link_classes(:entity)}
         >
           Group <%= reservation.group %>
         </.link>
@@ -152,7 +165,7 @@
           <span class="font-semibold tabular-nums"><%= reservation.prio %></span>
         </.reservation_field>
         <.reservation_field label="Reservation Number">
-          <.link href={~p"/reservations/#{reservation}?token=#{reservation.token}"} class="rounded-sm font-bold text-zinc-900 underline underline-offset-2 hover:text-zinc-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <.link href={~p"/reservations/#{reservation}?token=#{reservation.token}"} class={link_classes(:entity)}>
             <%= reservation.code %>
           </.link>
         </.reservation_field>
@@ -163,8 +176,8 @@
 
     <div class="relative mt-2">
       <details class="group">
-        <summary class="flex min-h-9 w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-sm font-medium text-zinc-700 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-          <span aria-hidden="true"><.icon name="hero-chevron-right-mini" class="h-4 w-4 group-open:rotate-90" /></span>
+        <summary class={[button_classes(:tertiary, :compact), "list-none [&::-webkit-details-marker]:hidden"]}>
+          <.icon name="hero-chevron-right-mini" class="h-4 w-4 group-open:rotate-90" />
           Details
         </summary>
 
@@ -189,7 +202,7 @@
       <.link
         :if={can_edit}
         href={~p"/reservations/#{reservation}/edit?#{list_params}"}
-        class="absolute right-0 top-0 inline-flex min-h-9 items-center rounded-sm px-1 text-zinc-700 underline underline-offset-2 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        class={[button_classes(:tertiary, :compact), "absolute right-0 top-0"]}
       >
         Edit
       </.link>
@@ -208,19 +221,19 @@
 <section id="groups" aria-labelledby="groups-heading" class="mt-20">
   <h2 id="groups-heading" class="text-xl font-bold">Groups</h2>
   <div :if={@event && can_create_group?(@current_user)} class="my-4">
-    <.link href={~p"/events/#{@event}/reservation_groups/new"} class={reservation_control_class(false)}>
+    <.link href={~p"/events/#{@event}/reservation_groups/new"} class={button_classes(:secondary)}>
       Create seating group
     </.link>
   </div>
 
   <.table scroll :if={@groups != []} id="reservation-groups" rows={@groups}>
     <:col :let={group} label="Group">
-      <.link href={~p"/events/#{group.event_id}/reservation_groups/#{group.id}"} class="underline">
+      <.link href={~p"/events/#{group.event_id}/reservation_groups/#{group.id}"} class={link_classes(:entity)}>
         Group <%= group.number %>
       </.link>
     </:col>
     <:col :if={is_nil(@event)} :let={group} label="Event">
-      <.link href={~p"/reservations?event_id=#{group.event_id}"} class="underline">
+      <.link href={~p"/reservations?event_id=#{group.event_id}"} class={link_classes(:navigation)}>
         <%= group.event_code %> · <%= format_datetime(group.event_datetime) %>
       </.link>
     </:col>

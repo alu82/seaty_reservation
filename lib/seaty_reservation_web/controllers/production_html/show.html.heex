@@ -1,8 +1,8 @@
 <.header>
   Production <%= @production.id %>
-  <:actions>
-    <.link href={~p"/productions/#{@production}/edit"}>
-      <.button>Edit production</.button>
+  <:actions :if={Authorization.update?(Authorization.can(@current_user.role), Production)}>
+    <.link href={~p"/productions/#{@production}/edit"} class={button_classes(:secondary)}>
+      Edit production
     </.link>
   </:actions>
 </.header>
@@ -22,7 +22,7 @@
 <section class="mt-8" aria-labelledby="production-reservations-heading">
   <h2 id="production-reservations-heading" class="text-lg font-semibold">Reservations</h2>
   <p class="mt-2">
-    <.link href={~p"/reservations_csv"} class="text-sm font-semibold underline underline-offset-2">
+    <.link href={~p"/reservations_csv"} class={button_classes(:tertiary, :compact)}>
       Export all reservations
     </.link>
   </p>

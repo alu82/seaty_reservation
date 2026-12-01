@@ -14,7 +14,7 @@ defmodule SeatyReservationWeb.ReservationGroupHTML do
       <:col :if={@editable} :let={reservation} label="In group">
         <input
           type="checkbox"
-          class="rounded"
+          class={checkbox_classes()}
           name="members[]"
           value={reservation.id}
           checked={to_string(reservation.id) in @selected}

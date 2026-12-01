@@ -3,34 +3,46 @@
   <:subtitle>
     Created: <%= format_datetime(@allocation.inserted_at) %> | Up to date:
     <%= if @is_up_to_date do %>
-      <.icon name="hero-check-circle" class="h-5 w-5 text-green-500 inline-block" />
+      <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
     <% else %>
-      <.icon name="hero-x-circle" class="h-5 w-5 text-red-500 inline-block" />
+      <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
     <% end %>
     | Fully allocated:
     <%= if @fully_allocated do %>
-      <.icon name="hero-check-circle" class="h-5 w-5 text-green-500 inline-block" />
+      <.icon name="hero-check-circle" class="h-5 w-5 text-success" /><span class="sr-only">Yes</span>
     <% else %>
-      <.icon name="hero-x-circle" class="h-5 w-5 text-red-500 inline-block" />
+      <.icon name="hero-x-circle" class="h-5 w-5 text-danger" /><span class="sr-only">No</span>
     <% end %>
   </:subtitle>
   <:actions>
-    <.link href={~p"/events/#{@allocation.event_id}"}>
-      <.button>Back to Event</.button>
+    <.link href={~p"/events/#{@allocation.event_id}"} class={button_classes(:tertiary)}>
+      <.icon name="hero-arrow-left-mini" class="h-4 w-4" /> Back to event
     </.link>
   </:actions>
 </.header>
 
-<div class="border-b border-gray-200 mb-4">
-  <nav class="-mb-px flex space-x-8" aria-label="Tabs">
-    <button type="button" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-blue-500 text-blue-600" onclick="showTab(0, 4)" id="tab-0">Allocation Details</button>
-    <button type="button" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300" onclick="showTab(1, 4)" id="tab-1">Tickets</button>
-    <button type="button" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300" onclick="showTab(2, 4)" id="tab-2">Reservation Cards</button>
-    <button type="button" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300" onclick="showTab(3, 4)" id="tab-3">Reservations</button>
-  </nav>
+<div
+  id="allocation-tabs"
+  role="tablist"
+  aria-label="Allocation views"
+  class="mb-4 flex gap-2 overflow-x-auto border-b border-border"
+>
+  <button
+    :for={{label, index} <- Enum.with_index(["Allocation details", "Tickets", "Reservation cards", "Reservations"])}
+    type="button"
+    id={"tab-#{index}"}
+    role="tab"
+    aria-controls={"tab-pane-#{index}"}
+    aria-selected={to_string(index == 0)}
+    tabindex={if index == 0, do: "0", else: "-1"}
+    class="min-h-control cursor-pointer whitespace-nowrap rounded-t-md border-b-2 border-transparent px-3 text-sm font-medium text-text-secondary hover:bg-surface-hover hover:text-interactive-hover active:bg-selected aria-selected:border-interactive aria-selected:text-interactive focus-visible:outline-offset-[-2px] [@media(pointer:coarse)]:min-h-control-touch"
+    onclick={"showTab(#{index})"}
+  >
+    <%= label %>
+  </button>
 </div>
 
-<div id="tab-pane-0" class="block">
+<div id="tab-pane-0" role="tabpanel" aria-labelledby="tab-0" tabindex="0" class="block">
   <% search = @allocation.result["search"] %>
   <%= if message = partial_allocation_message(search) do %>
     <p class="my-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><%= message %></p>
@@ -71,8 +83,11 @@
       </div>
     <% end %>
 
-    <details :if={search} class="my-4 rounded-lg border border-slate-200 p-3 text-sm text-slate-700">
-      <summary class="cursor-pointer font-medium">Search details</summary>
+    <details :if={search} class="group my-4 rounded-lg border border-slate-200 p-3 text-sm text-slate-700">
+      <summary class={[button_classes(:tertiary, :compact), "list-none [&::-webkit-details-marker]:hidden"]}>
+        <.icon name="hero-chevron-right-mini" class="h-4 w-4 group-open:rotate-90" />
+        Search details
+      </summary>
       <p class="mt-2">
         Distance range <%= search["distance_range"] %> ·
         Search budget <%= search["search_budget"] %> ·
@@ -83,7 +98,7 @@
   </div>
 </div>
 
-<div id="tab-pane-1" class="hidden">
+<div id="tab-pane-1" role="tabpanel" aria-labelledby="tab-1" tabindex="0" class="hidden">
   <div class="min-h-screen p-0 mt-4">
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
       <%= for entry <- Enum.sort_by(@result.assigned, & &1.code) do %>
@@ -130,7 +145,7 @@
   </div>
 </div>
 
-<div id="tab-pane-2" class="hidden">
+<div id="tab-pane-2" role="tabpanel" aria-labelledby="tab-2" tabindex="0" class="hidden">
   <div class="reservation-cards grid grid-cols-1 md:grid-cols-3 gap-4 min-h-screen p-0 mt-4">
     <%= for reservation <- @active_reservations do %>
       <.reservation_card reservation={reservation} />
@@ -138,7 +153,7 @@
   </div>
 </div>
 
-<div id="tab-pane-3" class="hidden">
+<div id="tab-pane-3" role="tabpanel" aria-labelledby="tab-3" tabindex="0" class="hidden">
   <div class="print-container min-h-screen p-0 mt-4">
     <.reservations_table assigned={@result.assigned} />
   </div>
@@ -262,14 +277,36 @@
 </style>
 
 <script>
-function showTab(tabIndex, tabCount) {
-  for (let i = 0; i < tabCount; i++) {
-    document.getElementById('tab-' + i).className = 
-      'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300';
-    document.getElementById('tab-pane-' + i).className = 'hidden';
-  }
-  document.getElementById('tab-' + tabIndex).className = 
-    'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-blue-500 text-blue-600';
-  document.getElementById('tab-pane-' + tabIndex).className = 'block';
+const allocationTabs = Array.from(document.querySelectorAll('#allocation-tabs [role="tab"]'));
+
+function showTab(tabIndex) {
+  allocationTabs.forEach((tab, index) => {
+    const selected = index === tabIndex;
+    const panel = document.getElementById(tab.getAttribute('aria-controls'));
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    panel.classList.toggle('hidden', !selected);
+    panel.classList.toggle('block', selected);
+  });
 }
+
+document.getElementById('allocation-tabs').addEventListener('keydown', (event) => {
+  const index = allocationTabs.indexOf(event.target);
+  const count = allocationTabs.length;
+  let next;
+
+  if (index === -1) return;
+
+  switch (event.key) {
+    case 'ArrowLeft': next = (index + count - 1) % count; break;
+    case 'ArrowRight': next = (index + 1) % count; break;
+    case 'Home': next = 0; break;
+    case 'End': next = count - 1; break;
+    default: return;
+  }
+
+  event.preventDefault();
+  showTab(next);
+  allocationTabs[next].focus();
+});
 </script>

@@ -59,7 +59,10 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert String.trim(Floki.text(link)) == "New reservation"
       assert [] = Floki.find(link, "button")
       assert [_] = Floki.find(document, "form[aria-label='Search reservations'] button[type=submit].bg-surface")
-      assert [_] = Floki.find(document, "nav a[aria-current=page].bg-selected")
+      assert [filter] = Floki.find(document, "nav[aria-label='Filter reservations by event'] a[aria-current=page]")
+      assert [classes] = Floki.attribute(filter, "class")
+      assert classes =~ "aria-[current=page]:bg-selected"
+      refute "bg-primary" in String.split(classes)
     end
 
     test "orders by performance time and descending priority across filters", %{conn: conn} do
@@ -158,7 +161,11 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert Enum.map(controls, &(Floki.text(&1) |> String.trim())) == ["Expand all", "Collapse all"]
       assert Floki.attribute(filtered, "form[aria-label='Search reservations'] input[name=event_id]", "value") == [to_string(second.id)]
       assert Floki.attribute(filtered, "#reservation-search", "value") == ["Berger"]
-      assert Floki.attribute(filtered, "nav a[aria-current=page]", "href") == [~p"/reservations?#{params}"]
+      assert Floki.attribute(filtered, "nav[aria-label='Filter reservations by event'] a[aria-current=page]", "href") ==
+               [~p"/reservations?#{params}"]
+
+      assert [clear] = Floki.find(filtered, "a[aria-label='Clear search'][title='Clear search']")
+      assert Floki.attribute(clear, "href") == [~p"/reservations?event_id=#{second.id}"]
       assert Floki.find(filtered, "a[href='/reservations_csv']") == []
       empty = get(editor, ~p"/reservations?q=no-match") |> html_response(200)
       assert empty =~ "No reservations match your search."

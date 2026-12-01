@@ -69,14 +69,16 @@ defmodule SeatyReservationWeb.CoreComponents do
               class="shadow-zinc-700/10 ring-zinc-700/10 relative hidden rounded-2xl bg-white p-14 shadow-lg ring-1 transition"
             >
               <div class="absolute top-6 right-5">
-                <button
+                <.button
                   phx-click={JS.exec("data-cancel", to: "##{@id}")}
                   type="button"
-                  class="-m-3 flex-none p-3 opacity-20 hover:opacity-40"
+                  variant={:tertiary}
+                  size={:icon}
                   aria-label={gettext("close")}
+                  title={gettext("close")}
                 >
                   <.icon name="hero-x-mark-solid" class="h-5 w-5" />
-                </button>
+                </.button>
               </div>
               <div id={"#{@id}-content"}>
                 <%= render_slot(@inner_block) %>
@@ -113,7 +115,7 @@ defmodule SeatyReservationWeb.CoreComponents do
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
       role="alert"
       class={[
-        "fixed top-2 right-2 w-80 sm:w-96 z-50 rounded-lg p-3 ring-1",
+        "fixed top-2 right-2 w-80 sm:w-96 z-50 rounded-lg p-3 pr-12 ring-1",
         @kind == :info && "bg-success-surface text-success ring-success",
         @kind == :warning && "bg-warning-surface text-warning ring-warning",
         @kind == :error && "bg-danger-surface text-danger shadow-md ring-danger"
@@ -126,9 +128,16 @@ defmodule SeatyReservationWeb.CoreComponents do
         <%= @title %>
       </p>
       <p class="mt-2 text-sm leading-5"><%= msg %></p>
-      <button type="button" class="absolute top-1 right-1 rounded-md p-2 hover:bg-surface-hover" aria-label={gettext("close")}>
-        <.icon name="hero-x-mark-solid" class="h-4 w-4" />
-      </button>
+      <.button
+        type="button"
+        variant={:tertiary}
+        size={:icon}
+        class="absolute top-1 right-1"
+        aria-label={gettext("close")}
+        title={gettext("close")}
+      >
+        <.icon name="hero-x-mark-solid" class="h-5 w-5" />
+      </.button>
     </div>
     """
   end
@@ -209,41 +218,102 @@ defmodule SeatyReservationWeb.CoreComponents do
   end
 
   @doc """
-  Renders a button.
+  Renders a button. Use `:action` and `:method` for standalone HTTP actions
+  handled by Phoenix HTML, including actions with a `data-confirm` prompt.
 
   ## Examples
 
       <.button>Send!</.button>
-      <.button phx-click="go" class="ml-2">Send!</.button>
+      <.button type="button" variant={:tertiary} phx-click="expand">Expand all</.button>
+      <.button action="/posts/42" method={:delete} variant={:destructive}
+        data-confirm="Delete this post?">Delete</.button>
   """
   attr :type, :string, default: nil
   attr :class, :string, default: nil
-  attr :rest, :global, include: ~w(disabled form name value)
+  attr :variant, :atom,
+    values: [:primary, :secondary, :tertiary, :destructive, :destructive_solid, :filter],
+    default: :primary
+
+  attr :size, :atom, values: [:default, :compact, :icon], default: :default
+  attr :action, :string, default: nil
+  attr :method, :atom, values: [:post, :patch, :put, :delete], default: :post
+  attr :rest, :global, include: ~w(disabled form name value onclick)
 
   slot :inner_block, required: true
 
   def button(assigns) do
+    assigns = assign(assigns, :classes, [button_classes(assigns.variant, assigns.size), assigns.class])
+
     ~H"""
-    <button
-      type={@type}
-      class={[
-        primary_button_classes(),
-        "disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-muted",
-        "phx-click-loading:cursor-wait phx-submit-loading:cursor-wait phx-submit-loading:disabled:cursor-wait",
-        @class
-      ]}
-      {@rest}
-    >
-      <%= render_slot(@inner_block) %>
-    </button>
+    <%= if @action do %>
+      <%= Phoenix.HTML.Link.button(
+        render_slot(@inner_block),
+        [to: @action, method: @method, type: "button", class: @classes] ++ Enum.to_list(@rest)
+      ) %>
+    <% else %>
+      <button type={@type} class={@classes} {@rest}>
+        <%= render_slot(@inner_block) %>
+      </button>
+    <% end %>
     """
   end
 
   @doc "Returns the shared primary action classes for buttons and links."
-  def primary_button_classes do
+  def primary_button_classes, do: button_classes(:primary)
+
+  @doc "Returns button styling for native controls and Phoenix links."
+  def button_classes(variant, size \\ :default) do
     [
-      "min-h-control rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-surface",
-      "hover:bg-primary-hover active:shadow-inner motion-safe:transition-colors [@media(pointer:coarse)]:min-h-control-touch"
+      "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border text-sm font-medium",
+      "motion-safe:transition-colors [@media(pointer:coarse)]:min-h-control-touch",
+      "disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-muted disabled:text-text-muted",
+      "phx-click-loading:cursor-wait phx-click-loading:opacity-70",
+      "phx-submit-loading:cursor-wait phx-submit-loading:opacity-70 phx-submit-loading:disabled:cursor-wait",
+      button_size(size),
+      button_variant(variant)
+    ]
+  end
+
+  defp button_size(:default), do: "min-h-control px-3 py-1.5"
+  defp button_size(:compact), do: "min-h-control-compact px-2 py-1"
+  defp button_size(:icon), do: "min-h-control-compact w-8 shrink-0 [@media(pointer:coarse)]:w-11"
+
+  defp button_variant(:primary),
+    do: "border-transparent bg-primary text-surface [&:not(:disabled)]:hover:bg-primary-hover [&:not(:disabled)]:active:shadow-inner"
+
+  defp button_variant(:secondary),
+    do: "border-border-strong bg-surface text-primary [&:not(:disabled)]:hover:bg-surface-hover [&:not(:disabled)]:active:bg-selected"
+
+  defp button_variant(:tertiary),
+    do: "border-transparent text-text-secondary [&:not(:disabled)]:hover:bg-surface-hover [&:not(:disabled)]:hover:text-interactive-hover [&:not(:disabled)]:active:bg-selected"
+
+  defp button_variant(:destructive),
+    do: "border-transparent text-danger [&:not(:disabled)]:hover:bg-danger-surface [&:not(:disabled)]:active:shadow-inner"
+
+  defp button_variant(:destructive_solid),
+    do: "border-transparent bg-danger text-surface [&:not(:disabled)]:hover:bg-danger/90 [&:not(:disabled)]:active:shadow-inner"
+
+  defp button_variant(:filter) do
+    [
+      "border-border-strong bg-surface text-text-secondary [&:not(:disabled)]:hover:bg-surface-hover [&:not(:disabled)]:active:bg-selected",
+      "aria-pressed:border-interactive aria-pressed:bg-selected aria-pressed:text-interactive aria-pressed:underline",
+      "aria-[current=page]:border-interactive aria-[current=page]:bg-selected aria-[current=page]:text-interactive aria-[current=page]:underline",
+      "underline-offset-2"
+    ]
+  end
+
+  @doc "Returns semantic styles for Phoenix links."
+  def link_classes(:entity),
+    do: "rounded-sm text-sm font-medium text-interactive underline underline-offset-2 hover:text-interactive-hover active:text-primary"
+
+  def link_classes(:inline),
+    do: "rounded-sm text-interactive underline underline-offset-2 hover:text-interactive-hover active:text-primary"
+
+  def link_classes(:navigation) do
+    [
+      "rounded-sm text-text-secondary underline-offset-4 hover:text-interactive-hover hover:underline active:text-primary",
+      "aria-[current=page]:font-semibold aria-[current=page]:text-interactive aria-[current=page]:underline",
+      "aria-[current=location]:font-semibold aria-[current=location]:text-interactive aria-[current=location]:underline"
     ]
   end
 
@@ -320,7 +390,7 @@ defmodule SeatyReservationWeb.CoreComponents do
           name={@name}
           value="true"
           checked={@checked}
-          class="rounded border-border-strong text-interactive focus:ring-0 focus-visible:outline-interactive disabled:cursor-not-allowed disabled:bg-surface-muted"
+          class={checkbox_classes()}
           {@rest}
         />
         <%= @label %>
@@ -398,6 +468,11 @@ defmodule SeatyReservationWeb.CoreComponents do
       <.error :for={msg <- @errors}><%= msg %></.error>
     </div>
     """
+  end
+
+  @doc "Returns the shared checkbox styles for custom form fields."
+  def checkbox_classes do
+    "cursor-pointer rounded border-border-strong text-interactive focus:ring-0 focus-visible:outline-interactive enabled:hover:border-interactive disabled:cursor-not-allowed disabled:bg-surface-muted"
   end
 
   @doc """
@@ -517,7 +592,7 @@ defmodule SeatyReservationWeb.CoreComponents do
                 <span :if={!@scroll} class="absolute -inset-y-px -right-4 left-0 group-hover:bg-zinc-50 sm:rounded-r-xl" />
                 <span
                   :for={action <- @action}
-                  class="relative ml-4 font-semibold leading-6 text-zinc-900 hover:text-zinc-700"
+                  class="relative ml-4 inline-block"
                 >
                   <%= render_slot(action, @row_item.(row)) %>
                 </span>
@@ -572,9 +647,9 @@ defmodule SeatyReservationWeb.CoreComponents do
     <div class="mt-16">
       <.link
         navigate={@navigate}
-        class="text-sm font-semibold leading-6 text-zinc-900 hover:text-zinc-700"
+        class={button_classes(:tertiary)}
       >
-        <.icon name="hero-arrow-left-solid" class="h-3 w-3" />
+        <.icon name="hero-arrow-left-mini" class="h-4 w-4" />
         <%= render_slot(@inner_block) %>
       </.link>
     </div>
@@ -604,7 +679,7 @@ defmodule SeatyReservationWeb.CoreComponents do
 
   def icon(%{name: "hero-" <> _} = assigns) do
     ~H"""
-    <span class={[@name, @class]} />
+    <span class={[@name, @class]} aria-hidden="true" />
     """
   end
 
@@ -702,19 +777,24 @@ defmodule SeatyReservationWeb.CoreComponents do
       </h3>
       <div class="space-y-4">
         <div :for={{item, index} <- Enum.with_index(@item)} class="border border-zinc-200 rounded-lg">
-          <button
+          <.button
+            id={"faq-question-#{index}"}
             type="button"
-            class="w-full px-4 py-3 text-left flex items-center justify-between text-sm font-medium text-zinc-900 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 rounded-lg"
-            phx-click={JS.toggle(to: "#faq-answer-#{index}")}
+            variant={:tertiary}
+            class="group w-full !justify-between text-left"
+            phx-click={
+              JS.toggle(to: "#faq-answer-#{index}")
+              |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "#faq-question-#{index}")
+            }
             aria-expanded="false"
             aria-controls={"faq-answer-#{index}"}
           >
             <span><%= item.question %></span>
             <.icon
               name="hero-chevron-down-solid"
-              class="h-4 w-4 text-zinc-500 transition-transform duration-200"
+              class="h-4 w-4 shrink-0 group-aria-expanded:rotate-180"
             />
-          </button>
+          </.button>
           <div
             id={"faq-answer-#{index}"}
             class="hidden px-4 pt-2 pb-3 text-sm text-zinc-600 leading-relaxed"

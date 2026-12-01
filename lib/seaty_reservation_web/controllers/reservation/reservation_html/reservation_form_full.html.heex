@@ -7,7 +7,7 @@
   <.link
     :if={@changeset.data.reservation_group_id}
     href={~p"/events/#{@changeset.data.event_id}/reservation_groups/#{@changeset.data.reservation_group_id}"}
-    class="underline"
+    class={link_classes(:navigation)}
   >
     Manage seating group
   </.link>
@@ -22,10 +22,11 @@
 
   <:actions>
     <div class="flex flex-wrap gap-2">
-      <.button type="submit">Save Reservation</.button>
+      <.button type="submit">Save reservation</.button>
       <.button
         :if={@changeset.data.seats > 0 && @changeset.data.follow_up_status == :open}
         type="submit"
+        variant={:secondary}
         name="complete_follow_up"
         value="1"
       >Save and mark done</.button>

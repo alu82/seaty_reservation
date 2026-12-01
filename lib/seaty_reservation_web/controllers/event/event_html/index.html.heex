@@ -1,14 +1,20 @@
+<% permissions = Authorization.can(@current_user.role) %>
+
 <.header>
   Listing Events
-  <:actions>
-    <.link href={~p"/events/new"}>
-      <.button>New Event</.button>
+  <:actions :if={Authorization.create?(permissions, Event)}>
+    <.link href={~p"/events/new"} class={button_classes(:primary)}>
+      New event
     </.link>
   </:actions>
 </.header>
 
 <.table id="events" rows={@events} row_click={&JS.navigate(~p"/events/#{&1}")}>
-  <:col :let={event} label="Datetime"><%= format_datetime(event.datetime) %></:col>
+  <:col :let={event} label="Datetime">
+    <.link navigate={~p"/events/#{event}"} class={link_classes(:entity)}>
+      <%= format_datetime(event.datetime) %>
+    </.link>
+  </:col>
   <:col :let={event} label="Production">
     <%= if event.production, do: event.production.name, else: "N/A" %>
   </:col>
@@ -18,20 +24,22 @@
   <:col :let={event} label="Active"><%= if event.active, do: "Yes", else: "No" %></:col>
   <:col :let={event} label="Waiting list"><%= if event.waitlist_enabled, do: "Yes", else: "No" %></:col>
   <:action :let={event}>
-    <.link href={~p"/reservations/?event_id=#{event}"}>
+    <.link href={~p"/reservations/?event_id=#{event}"} class={button_classes(:tertiary, :compact)}>
       Reservations
     </.link>
   </:action>
-  <:action :let={event}>
-    <.link navigate={~p"/events/#{event}/edit"}>Edit</.link>
+  <:action :if={Authorization.update?(permissions, Event)} :let={event}>
+    <.link navigate={~p"/events/#{event}/edit"} class={button_classes(:tertiary, :compact)}>Edit</.link>
   </:action>
-  <:action :let={event}>
-    <.link
-      href={~p"/events/#{event}"}
-      method="delete"
+  <:action :if={Authorization.delete?(permissions, Event)} :let={event}>
+    <.button
+      action={~p"/events/#{event}"}
+      method={:delete}
+      variant={:destructive}
+      size={:compact}
       data-confirm="Delete this event and all its reservations? This cannot be undone."
     >
       Delete
-    </.link>
+    </.button>
   </:action>
 </.table>

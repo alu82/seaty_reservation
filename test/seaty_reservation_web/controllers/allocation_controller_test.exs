@@ -62,11 +62,14 @@ defmodule SeatyReservationWeb.AllocationControllerTest do
              allocation.result["search"]
 
     html = conn |> get(~p"/events/#{event}/allocations/#{allocation}") |> html_response(200)
-    assert html =~ ~r/<details[^>]*>\s*<summary[^>]*>Search details<\/summary>.*?Distance range 12.*?<\/details>/s
     assert html =~ "Unseated groups 1"
     assert html =~ "Try a different distance range."
 
     doc = Floki.parse_document!(html)
+    assert [details] = Floki.find(doc, "#tab-pane-0 details")
+    assert details |> Floki.find("summary") |> Floki.text() |> String.trim() == "Search details"
+    assert Floki.text(details) =~ "Distance range 12"
+
     balcony_diagrams = Floki.find(doc, "#tab-pane-0 svg:has(rect[data-row='10'])")
     assert length(balcony_diagrams) == 4
 
@@ -168,7 +171,11 @@ defmodule SeatyReservationWeb.AllocationControllerTest do
       |> get(~p"/events/#{event}/allocations/#{allocation}")
       |> html_response(200)
 
-    assert html =~ "Reservation Cards"
+    document = Floki.parse_document!(html)
+    assert [tab] = Floki.find(document, "#tab-2[role=tab][aria-selected=false][tabindex='-1']")
+    assert String.trim(Floki.text(tab)) == "Reservation cards"
+    assert Floki.attribute(tab, "aria-controls") == ["tab-pane-2"]
+    assert [_] = Floki.find(document, "#tab-pane-2.hidden[role=tabpanel][aria-labelledby=tab-2]")
     assert html =~ active.code
     assert html =~ "2"
     assert html =~ "Active Guest"

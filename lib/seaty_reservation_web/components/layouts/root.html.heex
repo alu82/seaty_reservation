@@ -20,7 +20,8 @@
         <li class="hidden md:block">
           <.link
             href={~p"/productions"}
-            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
+            class={[link_classes(:navigation), "text-compact leading-6"]}
+            aria-current={nav_current(@conn, ["productions"])}
           >
             Productions
           </.link>
@@ -28,7 +29,8 @@
         <li class="hidden md:block">
           <.link
             href={~p"/events"}
-            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
+            class={[link_classes(:navigation), "text-compact leading-6"]}
+            aria-current={nav_current(@conn, ["events"])}
           >
             Events
           </.link>
@@ -36,7 +38,8 @@
         <li class="hidden md:block">
           <.link
             href={~p"/reservations"}
-            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
+            class={[link_classes(:navigation), "text-compact leading-6"]}
+            aria-current={nav_current(@conn, ["reservations"])}
           >
             Reservations
           </.link>
@@ -44,7 +47,8 @@
         <li class="hidden md:block">
           <.link
             href={~p"/users/settings"}
-            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
+            class={[link_classes(:navigation), "text-compact leading-6"]}
+            aria-current={nav_current(@conn, ["users", "settings"])}
           >
             Settings
           </.link>
@@ -53,22 +57,27 @@
           <.link
             href={~p"/users/log_out"}
             method="delete"
-            class="text-compact leading-6 text-text font-semibold hover:text-interactive"
+            class={[link_classes(:navigation), "text-compact leading-6"]}
           >
             Logout
           </.link>
         </li>
 
-        <details class="md:hidden relative">
-          <summary class="cursor-pointer text-text text-2xl list-none">
-            ☰
+        <details class="group md:hidden relative">
+          <summary
+            class={[button_classes(:tertiary, :icon), "list-none group-open:bg-selected [&::-webkit-details-marker]:hidden"]}
+            aria-label="Menu"
+            title="Menu"
+          >
+            <.icon name="hero-bars-3" class="h-5 w-5" />
           </summary>
           <nav class="absolute right-0 mt-4 w-48 bg-surface rounded-lg shadow-lg p-4">
             <ul class="flex flex-col gap-4 text-text text-base">
               <li>
                 <.link
                   href={~p"/productions"}
-                  class="hover:text-interactive"
+                  class={link_classes(:navigation)}
+                  aria-current={nav_current(@conn, ["productions"])}
                 >
                   Productions
                 </.link>
@@ -76,7 +85,8 @@
               <li>
                 <.link
                   href={~p"/events"}
-                  class="hover:text-interactive"
+                  class={link_classes(:navigation)}
+                  aria-current={nav_current(@conn, ["events"])}
                 >
                   Events
                 </.link>
@@ -84,7 +94,8 @@
               <li>
                 <.link
                   href={~p"/reservations"}
-                  class="hover:text-interactive"
+                  class={link_classes(:navigation)}
+                  aria-current={nav_current(@conn, ["reservations"])}
                 >
                   Reservations
                 </.link>
@@ -92,7 +103,8 @@
               <li>
                 <.link
                   href={~p"/users/settings"}
-                  class="hover:text-interactive"
+                  class={link_classes(:navigation)}
+                  aria-current={nav_current(@conn, ["users", "settings"])}
                 >
                   Settings
                 </.link>
@@ -101,7 +113,7 @@
                 <.link
                   href={~p"/users/log_out"}
                   method="delete"
-                  class="hover:text-interactive"
+                  class={link_classes(:navigation)}
                 >
                   Logout
                 </.link>

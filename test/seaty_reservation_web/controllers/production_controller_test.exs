@@ -18,6 +18,34 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
 
       assert html_response(conn, 200) =~ "Listing Productions"
     end
+
+    test "offers a record link to readers and confirmed row actions to editors", %{conn: conn} do
+      production = production_fixture()
+      path = ~p"/productions/#{production}"
+
+      for {staff, editable} <- [{reader_conn(conn), false}, {editor_conn(conn), true}] do
+        document = staff |> get(~p"/productions") |> html_response(200) |> Floki.parse_document!()
+        assert [entity] = Floki.find(document, "#productions a.text-interactive[href='#{path}']")
+        assert String.trim(Floki.text(entity)) == production.name
+
+        assert Floki.find(document, "main header a[href='/productions/new'].bg-primary button") == []
+        assert (Floki.find(document, "main header a[href='/productions/new'].bg-primary") != []) == editable
+        assert (Floki.find(document, "#productions a[href='#{path}/edit']") != []) == editable
+
+        delete = Floki.find(document, "#productions button[data-method=delete][data-to='#{path}']")
+
+        if editable do
+          assert [_] = delete
+          assert Floki.attribute(delete, "type") == ["button"]
+          assert Floki.attribute(delete, "data-confirm") ==
+                   ["Delete this production and all its events and reservations? This cannot be undone."]
+          assert [token] = Floki.attribute(delete, "data-csrf")
+          refute token == ""
+        else
+          assert delete == []
+        end
+      end
+    end
   end
 
   describe "new production" do

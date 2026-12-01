@@ -292,6 +292,10 @@ Preserve all existing confirmation requirements and authorization checks.
 - Do not give unrelated actions equal visual prominence.
 - Only display actions the current user is authorized to perform.
 
+`CoreComponents.button/1` defaults to `:primary` and also supports `:secondary`, `:tertiary`, `:destructive`, and `:destructive_solid`. Use the solid destructive variant on a dedicated review or confirmation action. Use `button_classes/2` when a Phoenix link or a native disclosure needs the same control styling. Server actions outside a form can use the button's `action` and `method` attributes with Phoenix HTML's existing `data-confirm` behavior.
+
+Use the `:compact` size for table and toolbar actions and the `:icon` size for standalone Heroicons. Give icon-only controls an accessible name and a tooltip using `aria-label` and `title`. Use 16 px Heroicons beside text and 20 px Heroicons on standalone controls.
+
 ## 8. Links
 
 ### Entity Links
@@ -332,6 +336,8 @@ Active navigation items must be clearly distinguishable without relying exclusiv
 - Do not use bold text alone to indicate that an element is clickable.
 - Do not use inconsistent link styling across resources.
 - Navigation links may use button styling where appropriate without changing their underlying semantics.
+
+Use `link_classes/1` with `:entity`, `:inline`, or `:navigation` on Phoenix links. Entity and inline links use an underline at rest. Navigation links use an underline on hover and on the current page or section, as exposed by `aria-current`.
 
 ## 9. Global Navigation and Application Header
 
@@ -530,6 +536,8 @@ Example:
 Preserve existing filter semantics and counts.
 
 Use accessible selected or pressed states where appropriate.
+
+Use the shared `:filter` variant for bordered filters. `aria-pressed="true"` or `aria-current="page"` applies the selected surface, interactive text and border, and an underline. The existing reservation filters keep their URL-based selection and explicit search submission until the resource selector and toolbar migration.
 
 ### Search Input
 
@@ -1078,7 +1086,7 @@ Respect reduced-motion preferences.
 
 The shared keyboard focus treatment is a 2 px interactive-colored outline with a 2 px offset. Use the surface-colored outline on the petrol header. Controls styled by the Tailwind forms plugin can use `focus-visible:outline-interactive` to replace its transparent focus outline.
 
-Use the native Tailwind state variants with semantic colors. Use `hover:bg-surface-hover` for neutral hover surfaces and `aria-pressed:bg-selected` for toggle controls that expose their pressed state. Shared buttons use a muted surface and a disabled cursor when unavailable. The existing LiveView loading variants show a wait cursor while Phoenix handles submission and any `phx-disable-with` labels. Use `motion-safe:` for optional transitions and animations.
+Use the native Tailwind state variants with semantic colors. Use `hover:bg-surface-hover` for neutral hover surfaces and `aria-pressed:bg-selected` for toggle controls that expose their pressed state. Shared buttons use a muted surface and a disabled cursor when unavailable. The existing LiveView loading variants reduce opacity and show a wait cursor while Phoenix handles submission and any `phx-disable-with` labels. Use `motion-safe:` for optional transitions and animations.
 
 ## 22. Responsive Design
 

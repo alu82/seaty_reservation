@@ -60,16 +60,6 @@ defmodule SeatyReservationWeb.ReservationHTML do
     """
   end
 
-  defp reservation_control_class(active) do
-    [
-      "inline-flex min-h-control items-center rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-surface-hover [@media(pointer:coarse)]:min-h-control-touch",
-      if(active,
-        do: "border-interactive bg-selected text-interactive underline underline-offset-2",
-        else: "border-border-strong bg-surface text-text-secondary"
-      )
-    ]
-  end
-
   attr :label, :string, required: true
   slot :inner_block, required: true
 

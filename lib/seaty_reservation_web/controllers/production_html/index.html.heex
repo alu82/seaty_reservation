@@ -1,24 +1,32 @@
+<% permissions = Authorization.can(@current_user.role) %>
+
 <.header>
   Listing Productions
-  <:actions>
-    <.link navigate={~p"/productions/new"}>
-      <.button>New Production</.button>
+  <:actions :if={Authorization.create?(permissions, Production)}>
+    <.link navigate={~p"/productions/new"} class={button_classes(:primary)}>
+      New production
     </.link>
   </:actions>
 </.header>
 
 <.table id="productions" rows={@productions} row_click={&JS.navigate(~p"/productions/#{&1}")}>
-  <:col :let={production} label="Name"><%= production.name %></:col>
-  <:action :let={production}>
-    <.link navigate={~p"/productions/#{production}/edit"}>Edit</.link>
+  <:col :let={production} label="Name">
+    <.link navigate={~p"/productions/#{production}"} class={link_classes(:entity)}>
+      <%= production.name %>
+    </.link>
+  </:col>
+  <:action :if={Authorization.update?(permissions, Production)} :let={production}>
+    <.link navigate={~p"/productions/#{production}/edit"} class={button_classes(:tertiary, :compact)}>Edit</.link>
   </:action>
-  <:action :let={production}>
-    <.link
-      href={~p"/productions/#{production}"}
-      method="delete"
+  <:action :if={Authorization.delete?(permissions, Production)} :let={production}>
+    <.button
+      action={~p"/productions/#{production}"}
+      method={:delete}
+      variant={:destructive}
+      size={:compact}
       data-confirm="Delete this production and all its events and reservations? This cannot be undone."
     >
       Delete
-    </.link>
+    </.button>
   </:action>
 </.table>
