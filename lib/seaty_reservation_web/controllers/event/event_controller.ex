@@ -8,8 +8,8 @@ defmodule SeatyReservationWeb.EventController do
 
   def index(conn, _params) do
     events = Events.list_events()
-    reservations = Reservations.get_reservation_count()
-    render(conn, :index, events: events, reservations: reservations)
+    reserved_seats = Reservations.get_reservation_count() |> Map.new()
+    render(conn, :index, events: events, reserved_seats: reserved_seats)
   end
 
   def new(conn, _params) do

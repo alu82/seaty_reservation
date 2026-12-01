@@ -1,6 +1,5 @@
 <.header>
   Production <%= @production.id %>
-  <:subtitle>This is a production record from your database.</:subtitle>
   <:actions>
     <.link href={~p"/productions/#{@production}/edit"}>
       <.button>Edit production</.button>
@@ -11,5 +10,22 @@
 <.list>
   <:item title="Name"><%= @production.name %></:item>
 </.list>
+
+<section class="mt-8" aria-labelledby="production-events-heading">
+  <h2 id="production-events-heading" class="text-lg font-semibold">Events</h2>
+  <dl class="mt-2">
+    <dt class="text-sm text-zinc-600">Total reserved seats</dt>
+    <dd class="text-2xl font-semibold tabular-nums"><%= @reserved_seats %></dd>
+  </dl>
+</section>
+
+<section class="mt-8" aria-labelledby="production-reservations-heading">
+  <h2 id="production-reservations-heading" class="text-lg font-semibold">Reservations</h2>
+  <p class="mt-2">
+    <.link href={~p"/reservations_csv"} class="text-sm font-semibold underline underline-offset-2">
+      Export all reservations
+    </.link>
+  </p>
+</section>
 
 <.back navigate={~p"/productions"}>Back to productions</.back>

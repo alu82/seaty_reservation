@@ -2,6 +2,7 @@ defmodule SeatyReservationWeb.EventControllerTest do
   use SeatyReservationWeb.ConnCase
 
   import SeatyReservation.EventsFixtures
+  import SeatyReservation.ReservationsFixtures
 
   @create_attrs %{active: true, datetime: ~N[2023-09-10 21:17:00], total_seats: 42, code: "TEST"}
   @update_attrs %{active: false, datetime: ~N[2023-09-11 21:17:00], total_seats: 43}
@@ -9,8 +10,10 @@ defmodule SeatyReservationWeb.EventControllerTest do
 
   describe "index" do
     test "lists all events", %{conn: conn} do
-      event_fixture(%{code: "ON"})
+      event = event_fixture(%{code: "ON"})
       event_fixture(%{code: "OFF", waitlist_enabled: false})
+      reservation_fixture(%{"event_id" => event.id, "seats" => "3"})
+      reservation_fixture(%{"event_id" => event.id, "seats" => "2"})
 
       conn =
         conn
@@ -22,15 +25,16 @@ defmodule SeatyReservationWeb.EventControllerTest do
 
       document = Floki.parse_document!(page)
       headers = Enum.map(Floki.find(document, "thead th"), &(&1 |> Floki.text() |> String.trim()))
+      refute page =~ "Total reserved seats"
 
-      statuses =
+      event_details =
         for row <- Floki.find(document, "#events tr"), into: %{} do
           cells = Enum.map(Floki.find(row, "td"), &(&1 |> Floki.text() |> String.trim()))
           columns = Map.new(Enum.zip(headers, cells))
-          {columns["Code"], columns["Waiting list"]}
+          {columns["Code"], {columns["Waiting list"], columns["Reserved seats"]}}
         end
 
-      assert statuses == %{"ON" => "Yes", "OFF" => "No"}
+      assert %{"ON" => {"Yes", "5"}, "OFF" => {"No", "0"}} = event_details
     end
   end
 

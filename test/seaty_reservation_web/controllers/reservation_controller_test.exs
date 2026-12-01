@@ -106,7 +106,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
       assert Floki.attribute(filtered, "form[aria-label='Search reservations'] input[name=event_id]", "value") == [to_string(second.id)]
       assert Floki.attribute(filtered, "#reservation-search", "value") == ["Berger"]
       assert Floki.attribute(filtered, "nav a[aria-current=page]", "href") == [~p"/reservations?#{params}"]
-      assert Floki.text(Floki.find(filtered, "a[href='/reservations_csv']")) == "Export all reservations"
+      assert Floki.find(filtered, "a[href='/reservations_csv']") == []
       assert get(editor, ~p"/reservations?q=no-match") |> html_response(200) =~ "No reservations match your search."
     end
 

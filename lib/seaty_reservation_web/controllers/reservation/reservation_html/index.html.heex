@@ -62,7 +62,6 @@
   <p id="reservation-result-count" class="ml-auto text-sm tabular-nums text-zinc-600">
     <%= result_count %> <%= if result_count == 1, do: "reservation", else: "reservations" %> shown
   </p>
-  <.link href={~p"/reservations_csv"} class="inline-flex min-h-10 items-center rounded-sm text-sm text-zinc-700 underline underline-offset-2 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Export all reservations</.link>
 </div>
 
 <% can_edit = can_edit_reservation?(@current_user) %>

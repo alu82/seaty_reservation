@@ -37,6 +37,16 @@ defmodule SeatyReservation.Productions do
   """
   def get_production!(id), do: Repo.get!(Production, id)
 
+  def count_reserved_seats(%Production{} = production) do
+    events = Ecto.assoc(production, :events)
+
+    Repo.one(
+      from event in events,
+        join: reservation in assoc(event, :reservations),
+        select: coalesce(sum(reservation.seats), 0)
+    )
+  end
+
   @doc """
   Creates a production.
 

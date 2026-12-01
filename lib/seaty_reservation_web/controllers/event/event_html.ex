@@ -19,11 +19,4 @@ defmodule SeatyReservationWeb.EventHTML do
   attr :productions, :list, default: []
 
   def event_form(assigns)
-
-  def get_reservation_count(event_id, reservations) do
-    case Enum.find(reservations, fn {id, _res} -> id == event_id end) do
-      {_id, res} -> res
-      nil -> 0
-    end
-  end
 end
