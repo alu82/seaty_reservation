@@ -549,13 +549,20 @@ defmodule SeatyReservationWeb.CoreComponents do
   end
 
   @doc "Renders a page title, optional description, and page actions."
+  attr :compact, :boolean, default: false
   slot :inner_block, required: true
   slot :subtitle
   slot :actions
 
   def page_header(assigns) do
     ~H"""
-    <header class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <header class={[
+      "flex",
+      if(@compact,
+        do: "mb-4 flex-wrap items-center justify-between gap-x-3 gap-y-2",
+        else: "mb-8 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+      )
+    ]}>
       <div class="min-w-0">
         <h1 class="break-words text-2xl font-semibold text-text"><%= render_slot(@inner_block) %></h1>
         <p :if={@subtitle != []} class="mt-1 text-sm text-text-secondary"><%= render_slot(@subtitle) %></p>
@@ -614,7 +621,7 @@ defmodule SeatyReservationWeb.CoreComponents do
     """
   end
 
-  @doc "Renders a labelled search field with an integrated clear link."
+  @doc "Renders a labelled search field with an integrated desktop submit button and clear link."
   attr :id, :string, required: true
   attr :name, :string, required: true
   attr :label, :string, required: true
@@ -625,7 +632,6 @@ defmodule SeatyReservationWeb.CoreComponents do
     ~H"""
     <div class="relative min-w-0 flex-1">
       <label for={@id} class="sr-only"><%= @label %></label>
-      <.icon name="hero-magnifying-glass" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
       <input
         id={@id}
         name={@name}
@@ -633,20 +639,31 @@ defmodule SeatyReservationWeb.CoreComponents do
         value={@value}
         placeholder={@label}
         class={[
-          "min-h-control w-full rounded-md border-border-strong bg-surface py-1.5 pl-9 text-text placeholder:text-text-muted",
+          "min-h-control w-full rounded-md border-border-strong bg-surface px-3 py-1.5 text-text placeholder:text-text-muted",
           "focus:border-interactive focus:ring-0 focus-visible:outline-interactive sm:text-sm [@media(pointer:coarse)]:min-h-control-touch",
-          @value != "" && "pr-12 [&::-webkit-search-cancel-button]:hidden"
+          "sm:[&::-webkit-search-cancel-button]:hidden",
+          if(@value == "", do: "sm:pr-12", else: "sm:pr-24")
         ]}
       />
       <.link
         :if={@value != ""}
         href={@clear_href}
-        class={[button_classes(:tertiary, :icon), "absolute right-0.5 top-1/2 -translate-y-1/2 focus-visible:-outline-offset-2"]}
+        class={[button_classes(:tertiary, :icon), "absolute right-12 top-1/2 -translate-y-1/2 focus-visible:-outline-offset-2 max-sm:hidden"]}
         aria-label="Clear search"
         title="Clear search"
       >
         <.icon name="hero-x-mark" class="h-5 w-5" />
       </.link>
+      <.button
+        type="submit"
+        variant={:tertiary}
+        size={:icon}
+        class="absolute right-0.5 top-1/2 -translate-y-1/2 focus-visible:-outline-offset-2 max-sm:hidden"
+        aria-label={@label}
+        title={@label}
+      >
+        <.icon name="hero-magnifying-glass" class="h-5 w-5" />
+      </.button>
     </div>
     """
   end
@@ -654,20 +671,45 @@ defmodule SeatyReservationWeb.CoreComponents do
   @doc "Lays out listing search, filters, utilities, and a result count."
   attr :result_id, :string, default: nil
 
+  slot :search_toggle
   slot :search
   slot :inner_block
   slot :results
 
   def listing_toolbar(assigns) do
     ~H"""
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-surface-muted p-3">
-      <div :if={@search != []} class="w-full sm:w-auto sm:min-w-64 sm:flex-1">
-        <%= render_slot(@search) %>
-      </div>
+    <div class="flex flex-wrap items-center gap-x-1 gap-y-2 sm:gap-x-2">
+      <%= render_slot(@search_toggle) %>
+      <%= render_slot(@search) %>
       <%= render_slot(@inner_block) %>
       <p :if={@results != []} id={@result_id} class="ml-auto text-compact tabular-nums text-text-secondary">
         <%= render_slot(@results) %>
       </p>
+    </div>
+    """
+  end
+
+  attr :table_id, :string, required: true
+  attr :label, :string, required: true
+
+  def table_details_controls(assigns) do
+    ~H"""
+    <div role="group" aria-label={@label} class="flex gap-1">
+      <.button
+        :for={{state, label, icon} <- [
+          {"open", "Expand all", "hero-chevron-double-down"},
+          {"closed", "Collapse all", "hero-chevron-double-up"}
+        ]}
+        type="button"
+        variant={:tertiary}
+        size={:icon}
+        aria-controls={@table_id}
+        aria-label={label}
+        title={label}
+        data-table-details={state}
+      >
+        <.icon name={icon} class="h-4 w-4" />
+      </.button>
     </div>
     """
   end

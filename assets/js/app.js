@@ -51,6 +51,32 @@ for (const tabs of document.querySelectorAll("[data-resource-tabs]")) {
   if (tab.right > bar.right) tabs.scrollLeft += tab.right - bar.right
 }
 
+for (const toggle of document.querySelectorAll("[data-listing-search-toggle]")) {
+  const form = document.getElementById(toggle.getAttribute("aria-controls"))
+  const input = form.querySelector("input[type=search]")
+
+  function setSearchExpanded(expanded) {
+    toggle.setAttribute("aria-expanded", String(expanded))
+    form.toggleAttribute("data-collapsed", !expanded)
+    if (expanded) input.focus()
+    else toggle.focus()
+  }
+
+  form.setAttribute("data-collapsed", "")
+  toggle.parentElement.hidden = false
+
+  toggle.addEventListener("click", () => {
+    setSearchExpanded(toggle.getAttribute("aria-expanded") !== "true")
+  })
+
+  form.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !toggle.getClientRects().length) return
+
+    event.preventDefault()
+    setSearchExpanded(false)
+  })
+}
+
 document.addEventListener("click", (event) => {
   const toggle = event.target.closest("button[data-table-expand]")
   if (toggle) {
@@ -58,10 +84,10 @@ document.addEventListener("click", (event) => {
     return
   }
 
-  const control = event.target.closest("button[data-reservation-details]")
+  const control = event.target.closest("button[data-table-details]")
   if (control) {
     const table = document.getElementById(control.getAttribute("aria-controls"))
-    const expanded = control.dataset.reservationDetails === "open"
+    const expanded = control.dataset.tableDetails === "open"
 
     for (const toggle of table.querySelectorAll("button[data-table-expand]")) {
       setRowExpanded(toggle, expanded)

@@ -1,4 +1,5 @@
 <% permissions = Authorization.can(@current_user.role) %>
+<% can_edit = Authorization.update?(permissions, Event) %>
 
 <.page_header>
   Events
@@ -20,18 +21,30 @@
   </:item>
 </.resource_tabs>
 
-<.table id="events" label="Events" rows={@events} class="mt-4">
-  <:col :let={event} label="Event">
+<.table
+  id="events"
+  label="Events"
+  rows={@events}
+  class="mt-4"
+  reflow
+  row_id={&"event-#{&1.id}"}
+>
+  <:col :let={event} label="Event" class="event-identity">
     <div>
-      <.link navigate={~p"/events/#{event}"} class={[link_classes(:entity), "whitespace-nowrap"]}>
+      <.link
+        navigate={~p"/events/#{event}"}
+        class={[link_classes(:entity), "[overflow-wrap:anywhere] max-sm:inline-block max-sm:py-0.5 sm:whitespace-nowrap"]}
+      >
         <%= event.code %> · <%= format_datetime(event.datetime) %>
       </.link>
-      <p class="text-compact text-text-secondary"><%= if event.production, do: event.production.name, else: "N/A" %></p>
+      <p class="text-compact text-text-secondary [overflow-wrap:anywhere]">
+        <%= if event.production, do: event.production.name, else: "N/A" %>
+      </p>
     </div>
   </:col>
-  <:col :let={event} label="Occupancy" numeric>
+  <:col :let={event} label="Occupancy" class="event-occupancy" numeric>
     <% reserved = Map.get(@reserved_seats, event.id, 0) %>
-    <figure class="w-24">
+    <figure class="sm:w-24">
       <figcaption>
         <%= reserved %><span class="sr-only"> reserved seats</span> /
         <%= event.total_seats %><span class="sr-only"> total seats</span>
@@ -40,23 +53,15 @@
         <div class="h-full rounded-full bg-interactive" style={"width: #{occupancy_percent(reserved, event.total_seats)}%"}></div>
       </div>
     </figure>
+    <p class="mt-1 text-compact text-text-secondary sm:hidden">
+      <%= remaining_capacity(event, @reserved_seats) %> remaining<span class="sr-only"> seats</span>
+    </p>
   </:col>
-  <:col :let={event} label="Remaining capacity" numeric>
-    <%= max(0, event.total_seats - Map.get(@reserved_seats, event.id, 0)) %>
+  <:col :let={event} label="Remaining capacity" class="hidden sm:table-cell" numeric>
+    <%= remaining_capacity(event, @reserved_seats) %>
   </:col>
-  <:col :let={event} label="Status">
-    <div>
-      <span class={["inline-flex items-center gap-1", event.active && "text-success", !event.active && "text-text-secondary"]}>
-        <.icon name={if event.active, do: "hero-check-circle", else: "hero-minus-circle"} class="h-4 w-4" />
-        <%= if event.active, do: "Active", else: "Inactive" %>
-      </span>
-      <p class="text-compact text-text-secondary">
-        <%= if event.waitlist_enabled, do: "Waiting list enabled", else: "Waiting list disabled" %>
-      </p>
-      <p :if={event.total_seats > 0 && Map.get(@reserved_seats, event.id, 0) >= event.total_seats} class="text-compact font-medium text-warning">
-        Sold out
-      </p>
-    </div>
+  <:col :let={event} label="Status" class="event-status">
+    <.event_status event={event} remaining_capacity={remaining_capacity(event, @reserved_seats)} />
   </:col>
   <:action :let={event}>
     <% details_path = ~p"/events/#{event}" %>
@@ -64,12 +69,7 @@
       <:item href={~p"/reservations?event_id=#{event}"} icon="hero-ticket" label="Reservations" />
       <:item href={"#{details_path}#waiting-list-heading"} icon="hero-clipboard-document-list" label="Waiting list" />
       <:item href={"#{details_path}#allocations-heading"} icon="hero-squares-2x2" label="Seat allocations" />
-      <:item
-        :if={Authorization.update?(permissions, Event)}
-        href={~p"/events/#{event}/edit"}
-        icon="hero-pencil-square"
-        label="Edit event"
-      />
+      <:item :if={can_edit} href={~p"/events/#{event}/edit"} icon="hero-pencil-square" label="Edit event" />
     </.row_actions>
   </:action>
   <:empty><%= if @production, do: "No events yet for this production.", else: "No events yet." %></:empty>

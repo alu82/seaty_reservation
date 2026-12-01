@@ -390,7 +390,7 @@ Examples:
 
 Use concise page titles without redundant wording such as "Listing".
 
-Use `CoreComponents.page_header/1` for the page's `h1`. Place supporting context in the `:subtitle` slot and existing page actions in `:actions`. The header leaves 32 px before the selector or content. Selectors, toolbars, and results use 16 px between adjacent elements.
+Use `CoreComponents.page_header/1` for the page's `h1`. Place supporting context in the `:subtitle` slot and existing page actions in `:actions`. The header normally leaves 32 px before the selector or content. The compact header leaves 16 px and keeps the title and action on the same line where space permits. Selectors, toolbars, and results use 16 px between adjacent elements.
 
 ### Section Header
 
@@ -550,13 +550,7 @@ Search inputs should include:
 - Visible focus state
 - Accessible label
 
-Prefer automatic search with approximately 300 ms debounce when compatible with the existing architecture.
-
-A separate Search button is unnecessary when automatic search provides equivalent functionality.
-
-Preserve server-side search semantics.
-
-Use `CoreComponents.search_input/1` inside the listing's search form and supply a clear link that preserves the other filters. Reservation search uses an explicit GET submission so typing can continue uninterrupted on the controller-rendered page.
+For controller-rendered listings, submit search explicitly through a GET form. Use the query parameters to render the selected filters and results so bookmarked links and browser history restore the same view. Typing only edits the search field. Use `CoreComponents.search_input/1` inside the form and supply a clear link that preserves any other filters.
 
 ### Listing Toolbar
 
@@ -569,7 +563,7 @@ Recommended arrangement:
 
 Use a single horizontal row on desktop where practical.
 
-Use `CoreComponents.listing_toolbar/1` to place the search form, filters and utilities, and secondary result text in this order.
+Use `CoreComponents.listing_toolbar/1` to place the search form, filters and utilities, and secondary result text in this order. Align the controls with the tabs and listing on the page surface with no enclosing border or tint.
 
 Allow controls to wrap on smaller screens.
 
@@ -579,7 +573,7 @@ Display result counts as secondary text.
 
 Example:
 
-`24 reservations shown`
+`24 reservations`
 
 Do not add a toolbar to a listing that does not require one.
 
@@ -741,6 +735,14 @@ Ensure that the production remains identifiable when All productions is selected
 
 Preserve access to all existing event information.
 
+### Mobile Rows
+
+Below the `sm` breakpoint, reflow the table into compact rows separated by subtle horizontal dividers. Put the linked event code, date, and time on the left, above the production name. Let the link and long production names wrap and rows grow with their content.
+
+Align reserved and total seats, the occupancy bar, and the remaining physical capacity in a consistent right-hand column. Use right-aligned tabular numerals and place the shared contextual menu at the far right with a 44 × 44 px touch target. Show the event status, waiting-list signup configuration, and any Sold out label together on a compact secondary line that wraps as needed. Keep this information visible in every row.
+
+Keep the production tabs horizontal and scrollable when they exceed the available width.
+
 ### Occupancy Indicator
 
 Display:
@@ -806,6 +808,7 @@ Display reservations using expandable table rows on desktop.
 
 - Page title: Reservations
 - Primary action: New reservation
+- Use the compact header to align the action with the title where space permits and shorten the gap above the event tabs.
 
 ### Resource Selector
 
@@ -813,19 +816,11 @@ Use event tabs as defined in the Parent Resource Selectors section.
 
 ### Listing Toolbar
 
-The reservation listing toolbar contains:
+At `sm` and above, keep the 240–320 px search form visible alongside the To do filter, Expand all, and Collapse all, with the result count aligned to the right. Use 16 px chevrons for the expand and collapse controls at all widths. Use a labeled magnifying glass submit button at the right edge of the search input. Submit by activating the button or pressing Enter in the field.
 
-- Search input
-- To do filter with count
-- Expand all control
-- Collapse all control
-- Reservation result count
+Below `sm`, start with the search disclosure button, To do filter, expand and collapse controls, and the result count. Let controls wrap on narrow screens. Opening the disclosure reveals the same GET form below the toolbar and focuses the search input. Use a visible Search submit button. Close the form with the disclosure button or Escape, which returns focus to the disclosure. Opening, editing, and closing the form leave the current results in place until the form is submitted.
 
-Preserve existing search, filtering, and expand/collapse behavior.
-
-Use automatic search with debounce where compatible with the existing architecture.
-
-Do not style these controls as primary actions.
+Keep the submitted query visible below the mobile toolbar, including when the form is collapsed. Use the clear link to remove only `q` from the URL while keeping the selected event and To do filter. The To do filter displays its count and uses the outlined flag when inactive and the filled flag when selected.
 
 ### Listing Content
 
@@ -1105,7 +1100,7 @@ Use existing Tailwind breakpoints.
 - Stack page headers and actions where necessary
 - Use horizontally scrollable resource tabs
 - Allow search and filter controls to wrap
-- Reflow the reservation listing into compact rows and stack its expanded details
+- Reflow listings for events and reservations into compact rows and stack expanded reservation details
 - Keep other wide tables within horizontal scroll regions
 - Ensure important actions remain accessible
 - Provide adequate touch targets
@@ -1193,6 +1188,7 @@ The principal shared components live in `CoreComponents`. Extend existing compon
 | `search_input` | Search and clear controls |
 | `listing_toolbar` | Search, filters, utility controls, result count |
 | `table` and its `:details` slot | Shared tables and expandable reservation details |
+| `table_details_controls` | Expand all and Collapse all controls for a listing |
 | `row_actions` | Contextual record actions |
 | `empty_state` | Empty listings and filtered results |
 | `simple_form`, `input`, `error` | Form layout, controls, and validation |

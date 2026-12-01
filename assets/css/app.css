@@ -20,38 +20,43 @@ pre {
 }
 
 @media (width < theme("screens.sm")) {
-  #reservations {
+  #reservations,
+  table:has(> #events) {
     display: block;
     min-width: 0;
   }
 
-  #reservations > thead {
+  #reservations > thead,
+  #events-head {
     @apply sr-only;
   }
 
   #reservations > tbody,
   #reservations > tbody > tr:not([hidden]),
-  #reservations > tbody > tr > td[colspan] {
+  #reservations > tbody > tr > td[colspan],
+  #events {
     display: block;
   }
 
   #reservations > tbody > tr[data-table-summary] {
-    display: grid;
-    grid-template-columns: 2.75rem minmax(0, 1fr) max-content 2.75rem;
     grid-template-areas:
       "disclosure code seats actions"
       "disclosure name seats actions";
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) max-content auto;
     align-items: center;
     column-gap: 0.5rem;
     padding: 0.5rem;
   }
 
-  #reservations [data-table-summary] > td {
+  #reservations [data-table-summary] > td,
+  #events > tr > td {
     min-width: 0;
     padding: 0;
   }
 
-  #reservations [data-table-summary] > td > div {
+  #reservations [data-table-summary] > td > div,
+  #events > tr > td > div {
     min-height: 0;
     padding: 0;
   }
@@ -82,8 +87,41 @@ pre {
   }
 
   #reservations [data-table-disclosure] > button,
-  #reservations [data-row-actions-trigger] {
+  :is(#reservations, #events) [data-row-actions-trigger] {
     width: 2.75rem;
     min-height: 2.75rem;
+  }
+
+  #events > tr {
+    display: grid;
+    grid-template-areas:
+      "event occupancy actions"
+      "status status status";
+    grid-template-columns: minmax(0, 1fr) clamp(6rem, 26vw, 8rem) auto;
+    align-items: start;
+    gap: 0.25rem 0.5rem;
+    padding: 0.75rem 0.5rem;
+  }
+
+  #events .event-identity {
+    grid-area: event;
+  }
+
+  #events .event-occupancy {
+    grid-area: occupancy;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #events .event-occupancy > div {
+    display: block;
+  }
+
+  #events .event-status {
+    grid-area: status;
+  }
+
+  #events [data-table-actions] {
+    grid-area: actions;
   }
 }

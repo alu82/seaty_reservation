@@ -1,4 +1,4 @@
-<.page_header>
+<.page_header compact>
   Reservations
   <:actions>
     <.link
@@ -28,9 +28,33 @@
 </.resource_tabs>
 
 <% result_count = length(@reservations) %>
+<% clear_search_path = reservation_filter_path(@event, "", @todo_only) %>
 <.listing_toolbar result_id="reservation-result-count">
+  <:search_toggle>
+    <div hidden class="sm:hidden">
+      <.button
+        type="button"
+        variant={:tertiary}
+        size={:icon}
+        class="aria-expanded:bg-selected"
+        aria-label="Search reservations"
+        title="Search reservations"
+        aria-controls="reservation-search-form"
+        aria-expanded="false"
+        data-listing-search-toggle
+      >
+        <.icon name="hero-magnifying-glass" class="h-5 w-5" />
+      </.button>
+    </div>
+  </:search_toggle>
   <:search>
-    <form action={~p"/reservations"} method="get" aria-label="Search reservations" class="flex items-center gap-2">
+    <form
+      id="reservation-search-form"
+      action={~p"/reservations"}
+      method="get"
+      aria-label="Search reservations"
+      class="order-last flex w-full items-center gap-2 max-sm:data-[collapsed]:hidden sm:order-none sm:w-auto sm:min-w-[15rem] sm:max-w-xs sm:flex-1"
+    >
       <input :if={@event} type="hidden" name="event_id" value={@event.id} />
       <input :if={@todo_only} type="hidden" name="todo" value="1" />
       <.search_input
@@ -38,9 +62,9 @@
         name="q"
         label="Search reservations"
         value={@search}
-        clear_href={reservation_filter_path(@event, "", @todo_only)}
+        clear_href={clear_search_path}
       />
-      <.button type="submit" variant={:secondary}>Search</.button>
+      <.button type="submit" variant={:secondary} class="sm:hidden">Search</.button>
     </form>
   </:search>
 
@@ -50,43 +74,35 @@
     <.button
       type="submit"
       variant={:filter}
+      size={:compact}
       name="todo"
       value={if @todo_only, do: "0", else: "1"}
       aria-pressed={to_string(@todo_only)}
     >
-      <.icon name={if @todo_only, do: "hero-check", else: "hero-clock"} class="h-4 w-4" />
+      <.icon name={if @todo_only, do: "hero-flag-solid", else: "hero-flag"} class="h-4 w-4" />
       To do (<%= @todo_count %>)
     </.button>
   </form>
 
-  <div :if={result_count > 0} role="group" aria-label="Reservation details view" class="flex gap-1">
-    <.button
-      type="button"
-      variant={:tertiary}
-      size={:icon}
-      aria-controls="reservations"
-      aria-label="Expand all"
-      title="Expand all"
-      data-reservation-details="open"
-    >
-      <.icon name="hero-chevron-double-down" class="h-5 w-5" />
-    </.button>
-    <.button
-      type="button"
-      variant={:tertiary}
-      size={:icon}
-      aria-controls="reservations"
-      aria-label="Collapse all"
-      title="Collapse all"
-      data-reservation-details="closed"
-    >
-      <.icon name="hero-chevron-double-up" class="h-5 w-5" />
-    </.button>
-  </div>
+  <.table_details_controls :if={result_count > 0} table_id="reservations" label="Reservation details view" />
   <:results>
-    <%= result_count %> <%= if result_count == 1, do: "reservation", else: "reservations" %> shown
+    <%= result_count %> <%= if result_count == 1, do: "reservation", else: "reservations" %>
   </:results>
 </.listing_toolbar>
+
+<div :if={@search != ""} id="reservation-active-search" class="mt-1 flex items-center gap-1 sm:hidden">
+  <p class="min-w-0 text-compact text-text-secondary [overflow-wrap:anywhere]">
+    Search: <span class="font-medium text-text"><%= @search %></span>
+  </p>
+  <.link
+    href={clear_search_path}
+    class={[button_classes(:tertiary, :icon), "shrink-0"]}
+    aria-label="Clear search"
+    title="Clear search"
+  >
+    <.icon name="hero-x-mark" class="h-5 w-5" />
+  </.link>
+</div>
 
 <% permissions = Authorization.can(@current_user.role) %>
 <% can_edit = Authorization.update?(permissions, Reservation) %>
