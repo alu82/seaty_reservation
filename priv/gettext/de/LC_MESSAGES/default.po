@@ -126,23 +126,23 @@ msgstr ""
 msgid "Waiting list entry confirmed"
 msgstr "Wartelisteneintrag bestätigt"
 
-msgid "Until when may we reserve tickets for you if they become available?"
-msgstr "Bis wann dürfen wir frei werdende Karten für Sie reservieren?"
+msgid "How flexible are you if tickets become available?"
+msgstr "Wie spontan sind Sie, falls Karten frei werden?"
 
-msgid "Until the box office pickup deadline (30 minutes before the performance)"
-msgstr "Bis zur Abholfrist an der Abendkasse (30 Minuten vor Beginn)"
+msgid "Very flexible (I can still accept a reservation on the day of the performance)"
+msgstr "Sehr spontan (Reservierung am Tag der Aufführung noch machbar für mich)"
 
-msgid "Until 1 day before the performance"
-msgstr "Bis 1 Tag vor der Aufführung"
+msgid "Flexible (reservation by the day before the performance)"
+msgstr "Spontan (Reservierung bis spätestens am Tag vor der Aufführung)"
 
-msgid "Until 2 days before the performance"
-msgstr "Bis 2 Tage vor der Aufführung"
+msgid "Somewhat flexible (reservation at least two days before the performance)"
+msgstr "Etwas spontan (Reservierung bis spätestens zwei Tage vor der Aufführung)"
 
-msgid "Until 3 days before the performance"
-msgstr "Bis 3 Tage vor der Aufführung"
+msgid "Some notice needed (reservation at least three days before the performance)"
+msgstr "Mit etwas Vorlauf (Reservierung bis spätestens drei Tage vor der Aufführung)"
 
-msgid "Until 1 week before the performance"
-msgstr "Bis 1 Woche vor der Aufführung"
+msgid "More notice needed (reservation at least one week before the performance)"
+msgstr "Mit mehr Vorlauf (Reservierung bis spätestens eine Woche vor der Aufführung)"
 
 msgid "Join waiting list"
 msgstr "Auf die Warteliste setzen"
@@ -203,8 +203,8 @@ msgstr "Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehe
 msgid "Ihr Eintrag gilt bis zu der Frist, die Sie im Formular gewählt haben. Wenn Sie die Karten nicht mehr benötigen, schreiben Sie bitte an %{contact}."
 msgstr "Ihr Eintrag gilt bis zu der Frist, die Sie im Formular gewählt haben. Wenn Sie die Karten nicht mehr benötigen, schreiben Sie bitte an %{contact}."
 
-msgid "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Bis 2 Tage vor der Aufführung“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
-msgstr "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Bis 2 Tage vor der Aufführung“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
+msgid "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Etwas spontan“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
+msgstr "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Etwas spontan“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
 
 msgid "Balcony seating would also work for me."
 msgstr "Ich bin auch mit Plätzen auf der Empore einverstanden."

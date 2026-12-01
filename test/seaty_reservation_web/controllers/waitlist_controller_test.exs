@@ -143,12 +143,27 @@ defmodule SeatyReservationWeb.WaitlistControllerTest do
 
     page = conn |> get(~p"/reservations/new") |> html_response(200) |> Floki.parse_document!()
     assert Floki.text(Floki.find(page, "label[for=waitlist-notice]")) =~
-             "Bis wann dürfen wir frei werdende Karten für Sie reservieren?"
+             "Wie spontan sind Sie, falls Karten frei werden?"
 
     assert [{"option", [{"value", ""}], _} | _] =
              Floki.find(page, "#waitlist-notice[required] option")
 
     assert Floki.find(page, "#waitlist-notice option[selected]") == []
+
+    choices =
+      for {"option", [{"value", value}], [label]} <- Floki.find(page, "#waitlist-notice option"),
+          value != "" do
+        {value, label}
+      end
+
+    assert choices == [
+          {"30", "Sehr spontan (Reservierung am Tag der Aufführung noch machbar für mich)"},
+          {"1440", "Spontan (Reservierung bis spätestens am Tag vor der Aufführung)"},
+          {"2880", "Etwas spontan (Reservierung bis spätestens zwei Tage vor der Aufführung)"},
+          {"4320", "Mit etwas Vorlauf (Reservierung bis spätestens drei Tage vor der Aufführung)"},
+          {"10080", "Mit mehr Vorlauf (Reservierung bis spätestens eine Woche vor der Aufführung)"}
+           ]
+
     assert Floki.find(page, "#waitlist-fields[disabled] #waitlist-balcony-ok[type=checkbox]") != []
     assert Floki.find(page, "#waitlist-balcony-ok[checked]") == []
     assert Floki.text(page) =~ "Ich bin auch mit Plätzen auf der Empore einverstanden."

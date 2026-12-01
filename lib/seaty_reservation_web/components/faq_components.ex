@@ -67,7 +67,7 @@ defmodule SeatyReservationWeb.FaqComponents do
         </p>
         <p class="mt-2">
           <%= gettext(
-            "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Bis 2 Tage vor der Aufführung“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
+            "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Etwas spontan“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
           ) %>
         </p>
       </:item>

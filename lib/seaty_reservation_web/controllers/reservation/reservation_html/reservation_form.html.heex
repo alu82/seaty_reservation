@@ -46,14 +46,14 @@
         id="waitlist-notice"
         name="reservation[notice_minutes]"
         value=""
-        label={gettext("Until when may we reserve tickets for you if they become available?")}
+        label={gettext("How flexible are you if tickets become available?")}
         prompt={gettext("Bitte auswählen")}
         options={[
-          {gettext("Until the box office pickup deadline (30 minutes before the performance)"), 30},
-          {gettext("Until 1 day before the performance"), 1440},
-          {gettext("Until 2 days before the performance"), 2880},
-          {gettext("Until 3 days before the performance"), 4320},
-          {gettext("Until 1 week before the performance"), 10080}
+          {gettext("Very flexible (I can still accept a reservation on the day of the performance)"), 30},
+          {gettext("Flexible (reservation by the day before the performance)"), 1440},
+          {gettext("Somewhat flexible (reservation at least two days before the performance)"), 2880},
+          {gettext("Some notice needed (reservation at least three days before the performance)"), 4320},
+          {gettext("More notice needed (reservation at least one week before the performance)"), 10080}
         ]}
         required
       />

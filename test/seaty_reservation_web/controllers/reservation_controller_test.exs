@@ -191,7 +191,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
     german = html_response(get(conn, ~p"/reservations/new"), 200)
     assert german =~ "bei geöffneter Warteliste über das Formular für die gewünschte Anzahl eintragen"
     assert german =~ "Ihre bestehende Reservierungsnummer im Kommentarfeld"
-    assert german =~ "wähle „Bis 2 Tage vor der Aufführung“"
+    assert german =~ "wähle „Etwas spontan“"
     assert german =~ "bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren"
 
     english = Gettext.with_locale(SeatyReservationWeb.Gettext, "en", fn ->
