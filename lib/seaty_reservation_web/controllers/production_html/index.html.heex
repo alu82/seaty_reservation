@@ -1,13 +1,13 @@
 <% permissions = Authorization.can(@current_user.role) %>
 
-<.header>
-  Listing Productions
+<.page_header>
+  Productions
   <:actions :if={Authorization.create?(permissions, Production)}>
     <.link navigate={~p"/productions/new"} class={button_classes(:primary)}>
       New production
     </.link>
   </:actions>
-</.header>
+</.page_header>
 
 <.table id="productions" rows={@productions} row_click={&JS.navigate(~p"/productions/#{&1}")}>
   <:col :let={production} label="Name">

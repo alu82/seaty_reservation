@@ -395,6 +395,8 @@ Examples:
 
 Use concise page titles without redundant wording such as "Listing".
 
+Use `CoreComponents.page_header/1` for the page's `h1`. Place supporting context in the `:subtitle` slot and existing page actions in `:actions`. The header leaves 32 px before the selector or content. Selectors, toolbars, and results use 16 px between adjacent elements.
+
 ### Section Header
 
 Contains:
@@ -406,15 +408,19 @@ Example:
 
 - Seating groups — Create seating group
 
+Use `CoreComponents.section_header/1` for `h2` headings. Pass an `id` when a section references the heading with `aria-labelledby`. Leave 32 px between major sections and 16 px between a section heading and its content. Header actions align to the right from the `sm` breakpoint and stack below the heading on smaller screens.
+
 ### Content Containers
 
-Use the available page width for administrative listings.
+Use the available page width for administrative listings and forms.
 
-Forms and text-heavy content may use a narrower container where appropriate.
+Text-heavy detail pages may use a narrower container where appropriate.
 
 Avoid unnecessary nested containers, cards, borders, and shadows.
 
 Use consistent horizontal alignment between page headers, resource selectors, toolbars, and content.
+
+The administrative main area uses 16 px padding on mobile, 24 px from `sm`, and 32 px from `lg`. Listings and forms use the shared `max-w-7xl` shell. Wide tables scroll inside their own container. Narrow detail pages use a left-aligned `max-w-2xl` container. Use the `compact` option on administrative `simple_form` and `list` components to keep spacing consistent.
 
 ## 11. Parent Resource Selectors
 

@@ -66,7 +66,10 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     assert Enum.map(Floki.find(filtered, "#groups tbody td"), &(Floki.text(&1) |> String.trim())) ==
              ["Group 1", "2", "5", "992"]
 
-    assert Floki.text(Floki.find(filtered, "#groups")) =~ "Create seating group"
+    assert Floki.find(filtered, "#groups > header h2#groups-heading") |> Floki.text() |> String.trim() ==
+             "Seating groups"
+    assert Floki.find(filtered, "#groups > header a") |> Floki.text() |> String.trim() ==
+             "Create seating group"
 
     reader = reader_conn(conn)
     html = get(reader, ~p"/reservations?event_id=#{empty.id}") |> html_response(200)
@@ -81,7 +84,7 @@ defmodule SeatyReservationWeb.ReservationGroupControllerTest do
     editor = editor_conn(conn)
     reader = reader_conn(conn)
 
-    assert get(editor, ~p"/reservations?event_id=#{event.id}") |> html_response(200) =~ "Groups"
+    assert get(editor, ~p"/reservations?event_id=#{event.id}") |> html_response(200) =~ "Seating groups"
     assert get(editor, ~p"/events/#{event}/reservation_groups/new") |> html_response(200) =~ "First booking"
     assert redirected_to(get(conn, ~p"/events/#{event}/reservation_groups/new")) == "/users/log_in"
 

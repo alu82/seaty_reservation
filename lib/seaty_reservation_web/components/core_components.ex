@@ -196,6 +196,7 @@ defmodule SeatyReservationWeb.CoreComponents do
   """
   attr :for, :any, required: true, doc: "the datastructure for the form"
   attr :as, :any, default: nil, doc: "the server side parameter to collect all input under"
+  attr :compact, :boolean, default: false, doc: "use tighter spacing within an administrative page"
 
   attr :rest, :global,
     include: ~w(autocomplete name rel action enctype method novalidate target multipart),
@@ -207,7 +208,7 @@ defmodule SeatyReservationWeb.CoreComponents do
   def simple_form(assigns) do
     ~H"""
     <.form :let={f} for={@for} as={@as} {@rest}>
-      <div class="mt-10 space-y-8 bg-surface">
+      <div class={[if(@compact, do: "space-y-4", else: "mt-10 space-y-8"), "bg-surface"]}>
         <%= render_slot(@inner_block, f) %>
         <div :for={action <- @actions} class="mt-2 flex items-center justify-between gap-6">
           <%= render_slot(action, f) %>
@@ -528,6 +529,37 @@ defmodule SeatyReservationWeb.CoreComponents do
     """
   end
 
+  @doc "Renders an administrative page title, optional description, and page actions."
+  slot :inner_block, required: true
+  slot :subtitle
+  slot :actions
+
+  def page_header(assigns) do
+    ~H"""
+    <header class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="min-w-0">
+        <h1 class="break-words text-2xl font-semibold text-text"><%= render_slot(@inner_block) %></h1>
+        <p :if={@subtitle != []} class="mt-1 text-sm text-text-secondary"><%= render_slot(@subtitle) %></p>
+      </div>
+      <div :if={@actions != []} class="flex flex-wrap gap-2 sm:justify-end"><%= render_slot(@actions) %></div>
+    </header>
+    """
+  end
+
+  @doc "Renders an administrative section title and optional secondary actions."
+  attr :id, :string, default: nil, doc: "id of the heading for use with aria-labelledby"
+  slot :inner_block, required: true
+  slot :actions
+
+  def section_header(assigns) do
+    ~H"""
+    <header class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <h2 id={@id} class="min-w-0 break-words text-lg font-semibold text-text"><%= render_slot(@inner_block) %></h2>
+      <div :if={@actions != []} class="flex flex-wrap gap-2 sm:justify-end"><%= render_slot(@actions) %></div>
+    </header>
+    """
+  end
+
   @doc ~S"""
   Renders a table with generic styling.
 
@@ -541,7 +573,7 @@ defmodule SeatyReservationWeb.CoreComponents do
   attr :id, :string, required: true
   attr :rows, :list, required: true
   attr :row_id, :any, default: nil, doc: "the function for generating the row id"
-  attr :scroll, :boolean, default: false, doc: "whether wide tables scroll within their container"
+  attr :scroll, :boolean, default: false, doc: "use full-width sizing and compact column spacing on small screens"
   attr :row_click, :any, default: nil, doc: "the function for handling phx-click on each row"
 
   attr :row_item, :any,
@@ -561,8 +593,8 @@ defmodule SeatyReservationWeb.CoreComponents do
       end
 
     ~H"""
-    <div class={if(@scroll, do: "overflow-x-auto", else: "overflow-y-auto px-4 sm:overflow-visible sm:px-0")}>
-      <table class={["mt-11", if(@scroll, do: "w-full", else: "w-[40rem] sm:w-full")]}>
+    <div class="-mx-1 overflow-x-auto overflow-y-hidden px-1">
+      <table class={if(@scroll, do: "w-full", else: "w-[40rem] sm:w-full")}>
         <thead class="text-sm text-left leading-6 text-zinc-500">
           <tr>
             <th :for={col <- @col} class={["p-0 pb-4 font-normal", if(@scroll, do: "pr-3 sm:pr-6", else: "pr-6")]}><%= col[:label] %></th>
@@ -581,7 +613,6 @@ defmodule SeatyReservationWeb.CoreComponents do
               class={["relative p-0", @row_click && "hover:cursor-pointer"]}
             >
               <div class={["block py-4", if(@scroll, do: "pr-3 sm:pr-6", else: "pr-6")]}>
-                <span :if={!@scroll} class="absolute -inset-y-px right-0 -left-4 group-hover:bg-zinc-50 sm:rounded-l-xl" />
                 <span class={["relative", i == 0 && "font-semibold text-zinc-900"]}>
                   <%= render_slot(col, @row_item.(row)) %>
                 </span>
@@ -589,7 +620,6 @@ defmodule SeatyReservationWeb.CoreComponents do
             </td>
             <td :if={@action != []} class="relative w-14 p-0">
               <div class="relative whitespace-nowrap py-4 text-right text-sm font-medium">
-                <span :if={!@scroll} class="absolute -inset-y-px -right-4 left-0 group-hover:bg-zinc-50 sm:rounded-r-xl" />
                 <span
                   :for={action <- @action}
                   class="relative ml-4 inline-block"
@@ -615,17 +645,19 @@ defmodule SeatyReservationWeb.CoreComponents do
         <:item title="Views"><%= @post.views %></:item>
       </.list>
   """
+  attr :compact, :boolean, default: false, doc: "use tighter spacing within an administrative page"
+
   slot :item, required: true do
     attr :title, :string, required: true
   end
 
   def list(assigns) do
     ~H"""
-    <div class="mt-14">
-      <dl class="-my-4 divide-y divide-zinc-100">
-        <div :for={item <- @item} class="flex gap-4 py-4 text-sm leading-6 sm:gap-8">
-          <dt class="w-1/4 flex-none text-zinc-500 break-words"><%= item.title %></dt>
-          <dd class="text-zinc-700"><%= render_slot(item) %></dd>
+    <div class={unless(@compact, do: "mt-14")}>
+      <dl class={if(@compact, do: "divide-y divide-border", else: "-my-4 divide-y divide-zinc-100")}>
+        <div :for={item <- @item} class={["flex gap-4 text-sm leading-6 sm:gap-8", if(@compact, do: "py-2 first:pt-0 last:pb-0", else: "py-4")]}>
+          <dt class={["w-1/4 flex-none break-words", if(@compact, do: "text-text-secondary", else: "text-zinc-500")]}><%= item.title %></dt>
+          <dd class={if(@compact, do: "min-w-0 break-words text-text", else: "text-zinc-700")}><%= render_slot(item) %></dd>
         </div>
       </dl>
     </div>
@@ -644,7 +676,7 @@ defmodule SeatyReservationWeb.CoreComponents do
 
   def back(assigns) do
     ~H"""
-    <div class="mt-16">
+    <div class="mt-8">
       <.link
         navigate={@navigate}
         class={button_classes(:tertiary)}

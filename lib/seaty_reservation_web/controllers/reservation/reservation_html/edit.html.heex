@@ -1,7 +1,4 @@
-<.header>
-  Edit Reservation <%= @reservation.code %>
-  <:subtitle>Use this form to manage reservation records in your database.</:subtitle>
-</.header>
+<.page_header>Edit reservation <%= @reservation.code %></.page_header>
 
 <.reservation_form_full
   changeset={@changeset}
@@ -10,10 +7,12 @@
 />
 
 <div class="mt-8 rounded-lg border border-border bg-warning-surface p-6">
-  <div class="flex items-center mb-4">
-    <.icon name="hero-exclamation-triangle" class="mr-2 h-5 w-5 text-warning" />
-    <h3 class="text-lg font-medium text-warning">Cancel reservation</h3>
-  </div>
+  <.section_header>
+    <span class="flex items-center gap-2 text-warning">
+      <.icon name="hero-exclamation-triangle" class="h-5 w-5" />
+      Cancel reservation
+    </span>
+  </.section_header>
   <p class="mb-4 text-sm text-warning">
     Cancel this reservation. The seats and prio will be set to 0 and marked as "storniert". A confirmation mail is sent.
   </p>
@@ -28,7 +27,7 @@
 </div>
 
 <div :if={Authorization.delete?(Authorization.can(@current_user.role), Reservation)} class="mt-8 rounded-lg border border-border bg-danger-surface p-6">
-  <h3>
+  <h2>
     <.button
       id="danger-zone-toggle"
       type="button"
@@ -41,13 +40,13 @@
         |> JS.toggle_attribute({"aria-expanded", "true", "false"}, to: "#danger-zone-toggle")
       }
     >
-      <span class="inline-flex items-center gap-2 text-lg font-medium text-danger">
+      <span class="inline-flex items-center gap-2 text-lg font-semibold text-danger">
         <.icon name="hero-exclamation-triangle" class="h-5 w-5" />
         Danger zone
       </span>
       <.icon name="hero-chevron-down" class="h-5 w-5 text-danger group-aria-expanded:rotate-180" />
     </.button>
-  </h3>
+  </h2>
 
   <div id="danger-zone-content" class="hidden mt-4">
     <p class="mb-4 text-sm text-danger">

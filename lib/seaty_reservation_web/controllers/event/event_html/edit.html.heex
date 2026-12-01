@@ -1,7 +1,4 @@
-<.header>
-  Edit Event <%= @event.id %>
-  <:subtitle>Use this form to manage event records in your database.</:subtitle>
-</.header>
+<.page_header>Edit event <%= @event.id %></.page_header>
 
 <.event_form changeset={@changeset} action={~p"/events/#{@event}"} productions={@productions} />
 

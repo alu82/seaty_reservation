@@ -14,7 +14,9 @@ defmodule SeatyReservationWeb.UserControllerTest do
         |> admin_conn()
         |> get(~p"/users")
 
-      assert html_response(conn, 200) =~ "Listing Users"
+      document = conn |> html_response(200) |> Floki.parse_document!()
+      assert [heading] = Floki.find(document, "main header h1")
+      assert heading |> Floki.text() |> String.trim() == "Users"
     end
   end
 
@@ -25,7 +27,7 @@ defmodule SeatyReservationWeb.UserControllerTest do
         |> admin_conn()
         |> get(~p"/users/new")
 
-      assert html_response(conn, 200) =~ "New User"
+      assert html_response(conn, 200) =~ "New user"
     end
   end
 
@@ -49,7 +51,7 @@ defmodule SeatyReservationWeb.UserControllerTest do
         |> admin_conn()
         |> post(~p"/users", user: @invalid_attrs)
 
-      assert html_response(conn, 200) =~ "New User"
+      assert html_response(conn, 200) =~ "New user"
     end
   end
 
@@ -62,7 +64,7 @@ defmodule SeatyReservationWeb.UserControllerTest do
         |> admin_conn()
         |> get(~p"/users/#{user}/edit")
 
-      assert html_response(conn, 200) =~ "Edit User"
+      assert html_response(conn, 200) =~ "Edit user"
     end
   end
 
@@ -87,7 +89,7 @@ defmodule SeatyReservationWeb.UserControllerTest do
         |> admin_conn()
         |> put(~p"/users/#{user}", user: @invalid_attrs)
 
-      assert html_response(conn, 200) =~ "Edit User"
+      assert html_response(conn, 200) =~ "Edit user"
     end
   end
 

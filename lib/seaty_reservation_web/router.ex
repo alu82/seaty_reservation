@@ -29,12 +29,12 @@ defmodule SeatyReservationWeb.Router do
   end
 
   pipeline :staff do
-    plug :staff_locale
+    plug :staff_presentation
   end
 
-  defp staff_locale(conn, _opts) do
+  defp staff_presentation(conn, _opts) do
     Gettext.put_locale(SeatyReservationWeb.Gettext, "en")
-    conn
+    assign(conn, :admin_layout, true)
   end
 
   scope "/", SeatyReservationWeb do
@@ -54,7 +54,7 @@ defmodule SeatyReservationWeb.Router do
   end
 
   scope "/", SeatyReservationWeb do
-    pipe_through [:browser, :authenticated]
+    pipe_through [:browser, :authenticated, :staff]
 
     get "/users/settings", UserSettingsController, :edit
     put "/users/settings", UserSettingsController, :update

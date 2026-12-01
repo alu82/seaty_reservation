@@ -1,5 +1,5 @@
-<.header class="flex-wrap !gap-3">
-  Listing Reservations
+<.page_header>
+  Reservations
   <:actions>
     <.link
       href={~p"/reservations/new"}
@@ -8,9 +8,9 @@
       New reservation
     </.link>
   </:actions>
-</.header>
+</.page_header>
 
-<nav aria-label="Filter reservations by event" class="mt-4 flex flex-wrap gap-2">
+<nav aria-label="Filter reservations by event" class="flex flex-wrap gap-2">
   <.link
     href={reservation_filter_path(nil, @search, @todo_only)}
     aria-current={if is_nil(@event), do: "page"}
@@ -218,13 +218,15 @@
   <% end %>
 </p>
 
-<section id="groups" aria-labelledby="groups-heading" class="mt-20">
-  <h2 id="groups-heading" class="text-xl font-bold">Groups</h2>
-  <div :if={@event && can_create_group?(@current_user)} class="my-4">
-    <.link href={~p"/events/#{@event}/reservation_groups/new"} class={button_classes(:secondary)}>
-      Create seating group
-    </.link>
-  </div>
+<section id="groups" aria-labelledby="groups-heading" class="mt-8">
+  <.section_header id="groups-heading">
+    Seating groups
+    <:actions :if={@event && can_create_group?(@current_user)}>
+      <.link href={~p"/events/#{@event}/reservation_groups/new"} class={button_classes(:secondary)}>
+        Create seating group
+      </.link>
+    </:actions>
+  </.section_header>
 
   <.table scroll :if={@groups != []} id="reservation-groups" rows={@groups}>
     <:col :let={group} label="Group">
@@ -242,7 +244,7 @@
     <:col :let={group} label="Priority"><%= group.priority %></:col>
   </.table>
 
-  <p :if={@groups == []} class="mt-4 text-slate-500">
+  <p :if={@groups == []} class="text-text-secondary">
     <%= if @event, do: "No groups yet for this event.", else: "No groups yet." %>
   </p>
 </section>

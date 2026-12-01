@@ -1,7 +1,4 @@
-<.header>
-  Edit Production <%= @production.id %>
-  <:subtitle>Use this form to manage production records in your database.</:subtitle>
-</.header>
+<.page_header>Edit production <%= @production.id %></.page_header>
 
 <.production_form changeset={@changeset} action={~p"/productions/#{@production}"} />
 

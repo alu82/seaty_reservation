@@ -16,7 +16,14 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> get(~p"/productions")
 
-      assert html_response(conn, 200) =~ "Listing Productions"
+      document = conn |> html_response(200) |> Floki.parse_document!()
+      assert [heading] = Floki.find(document, "main header h1")
+      assert heading |> Floki.text() |> String.trim() == "Productions"
+      assert [_] = Floki.find(document, "html[lang=en] body > ul + header.bg-primary + main")
+      assert [_] = Floki.find(document, "body > header a[href='/'] img[src='/images/logo.svg']")
+
+      assert Floki.find(document, "body > ul > li > a") |> Floki.attribute("href") ==
+               ["/productions", "/events", "/reservations", "/users/settings", "/users/log_out"]
     end
 
     test "offers a record link to readers and confirmed row actions to editors", %{conn: conn} do
@@ -55,7 +62,7 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> get(~p"/productions/new")
 
-      assert html_response(conn, 200) =~ "New Production"
+      assert html_response(conn, 200) =~ "New production"
     end
   end
 
@@ -90,7 +97,8 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
       assert [section] =
                Floki.find(document, "section[aria-labelledby='production-events-heading'] + section")
 
-      assert Floki.text(Floki.find(section, "#production-reservations-heading")) == "Reservations"
+      assert Floki.find(section, "#production-reservations-heading") |> Floki.text() |> String.trim() ==
+               "Reservations"
       assert [link] = Floki.find(section, "a[href='/reservations_csv']")
       assert Floki.find(document, "a[href='/reservations_csv']") == [link]
       assert String.trim(Floki.text(link)) == "Export all reservations"
@@ -130,7 +138,7 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> post(~p"/productions", production: @invalid_attrs)
 
-      assert html_response(conn, 200) =~ "New Production"
+      assert html_response(conn, 200) =~ "New production"
     end
   end
 
@@ -143,7 +151,7 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> get(~p"/productions/#{production}/edit")
 
-      assert html_response(conn, 200) =~ "Edit Production"
+      assert html_response(conn, 200) =~ "Edit production"
     end
   end
 
@@ -168,7 +176,7 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> put(~p"/productions/#{production}", production: @invalid_attrs)
 
-      assert html_response(conn, 200) =~ "Edit Production"
+      assert html_response(conn, 200) =~ "Edit production"
     end
   end
 

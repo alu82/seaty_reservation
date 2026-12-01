@@ -44,7 +44,9 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
         |> editor_conn()
         |> get(~p"/reservations")
 
-      assert html_response(conn, 200) =~ "Listing Reservations"
+      document = conn |> html_response(200) |> Floki.parse_document!()
+      assert [heading] = Floki.find(document, "main header h1")
+      assert heading |> Floki.text() |> String.trim() == "Reservations"
     end
 
     test "new reservation is the primary action and search is a utility control", %{conn: conn} do
@@ -284,7 +286,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
         |> editor_conn()
         |> get(~p"/reservations/#{reservation}/edit")
 
-      assert html_response(conn, 200) =~ "Edit Reservation"
+      assert html_response(conn, 200) =~ "Edit reservation"
     end
   end
 
@@ -317,7 +319,7 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
         |> editor_conn()
         |> put(~p"/reservations/#{reservation}", reservation: attrs)
 
-      assert html_response(conn, 200) =~ "Edit Reservation"
+      assert html_response(conn, 200) =~ "Edit reservation"
     end
   end
 

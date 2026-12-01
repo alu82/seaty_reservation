@@ -1,11 +1,11 @@
-<.header>
-  Listing Users
+<.page_header>
+  Users
   <:actions>
     <.link navigate={~p"/users/new"} class={button_classes(:primary)}>
       New user
     </.link>
   </:actions>
-</.header>
+</.page_header>
 
 <.table id="users" rows={@users} row_click={&JS.navigate(~p"/users/#{&1}")}>
   <:col :let={user} label="Email">

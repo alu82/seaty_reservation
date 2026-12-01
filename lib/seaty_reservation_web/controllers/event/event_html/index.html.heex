@@ -1,13 +1,13 @@
 <% permissions = Authorization.can(@current_user.role) %>
 
-<.header>
-  Listing Events
+<.page_header>
+  Events
   <:actions :if={Authorization.create?(permissions, Event)}>
     <.link href={~p"/events/new"} class={button_classes(:primary)}>
       New event
     </.link>
   </:actions>
-</.header>
+</.page_header>
 
 <.table id="events" rows={@events} row_click={&JS.navigate(~p"/events/#{&1}")}>
   <:col :let={event} label="Datetime">

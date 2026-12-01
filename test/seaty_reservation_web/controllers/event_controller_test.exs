@@ -21,9 +21,9 @@ defmodule SeatyReservationWeb.EventControllerTest do
         |> get(~p"/events")
 
       page = html_response(conn, 200)
-      assert page =~ "Listing Events"
-
       document = Floki.parse_document!(page)
+      assert [heading] = Floki.find(document, "main header h1")
+      assert heading |> Floki.text() |> String.trim() == "Events"
       headers = Enum.map(Floki.find(document, "thead th"), &(&1 |> Floki.text() |> String.trim()))
       refute page =~ "Total reserved seats"
 
@@ -45,7 +45,7 @@ defmodule SeatyReservationWeb.EventControllerTest do
         |> editor_conn()
         |> get(~p"/events/new")
 
-      assert html_response(conn, 200) =~ "New Event"
+      assert html_response(conn, 200) =~ "New event"
     end
   end
 
@@ -109,7 +109,7 @@ defmodule SeatyReservationWeb.EventControllerTest do
         |> editor_conn()
         |> post(~p"/events", event: @invalid_attrs)
 
-      assert html_response(conn, 200) =~ "New Event"
+      assert html_response(conn, 200) =~ "New event"
     end
   end
 
@@ -122,7 +122,7 @@ defmodule SeatyReservationWeb.EventControllerTest do
         |> editor_conn()
         |> get(~p"/events/#{event}/edit")
 
-      assert html_response(conn, 200) =~ "Edit Event"
+      assert html_response(conn, 200) =~ "Edit event"
     end
   end
 
@@ -149,7 +149,7 @@ defmodule SeatyReservationWeb.EventControllerTest do
         |> editor_conn()
         |> put(~p"/events/#{event}", event: @invalid_attrs)
 
-      assert html_response(conn, 200) =~ "Edit Event"
+      assert html_response(conn, 200) =~ "Edit event"
     end
   end
 
