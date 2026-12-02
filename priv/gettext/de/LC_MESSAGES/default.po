@@ -312,8 +312,8 @@ msgstr "Fehler"
 
 #: lib/seaty_reservation_web/controllers/reservation/reservation_html/new.html.heex:8
 #, elixir-autogen, elixir-format
-msgid "For questions, please email the box office."
-msgstr "Bei Fragen wenden Sie sich bitte per E-Mail an die Abendkasse."
+msgid "For any questions, please contact %{email}."
+msgstr "Für alle Fragen können Sie sich gerne an %{email} wenden."
 
 #: lib/seaty_reservation_web/components/core_components.ex:1107
 #, elixir-autogen, elixir-format

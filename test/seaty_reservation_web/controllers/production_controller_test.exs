@@ -127,10 +127,12 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
       assert Floki.find(events, "table") == []
     end
 
-    test "links to the CSV export across all productions", %{conn: conn, production: production} do
+    test "exports reservations only across the current production’s events", %{conn: conn, production: production} do
       event = event_fixture(%{production_id: production.id})
       reservation_fixture(%{"event_id" => event.id, "name" => "This production guest"})
       reservation_fixture(%{"name" => "Other production guest"})
+      second_event = event_fixture(%{production_id: production.id})
+      reservation_fixture(%{"event_id" => second_event.id, "name" => "Second event guest"})
       reader = reader_conn(conn)
 
       page = reader |> get(~p"/productions/#{production}") |> html_response(200)
@@ -140,9 +142,9 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
 
       assert Floki.find(section, "#production-reports-heading") |> Floki.text() |> String.trim() ==
                "Reports"
-      assert [link] = Floki.find(section, "a[href='/reservations_csv']")
-      assert Floki.find(document, "a[href='/reservations_csv']") == [link]
-      assert String.trim(Floki.text(link)) == "Export all reservations (all productions)"
+      assert [link] = Floki.find(section, "a[href='/reservations_csv?production_id=#{production.id}']")
+      assert Floki.find(document, "a[href='/reservations_csv?production_id=#{production.id}']") == [link]
+      assert String.trim(Floki.text(link)) == "Export all reservations for this production"
       assert [path] = Floki.attribute(link, "href")
 
       download = get(reader, path)
@@ -152,7 +154,8 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
 
       csv = response(download, 200)
       assert csv =~ "This production guest"
-      assert csv =~ "Other production guest"
+      assert csv =~ "Second event guest"
+      refute csv =~ "Other production guest"
     end
   end
 

@@ -312,7 +312,7 @@ msgstr ""
 
 #: lib/seaty_reservation_web/controllers/reservation/reservation_html/new.html.heex:8
 #, elixir-autogen, elixir-format
-msgid "For questions, please email the box office."
+msgid "For any questions, please contact %{email}."
 msgstr ""
 
 #: lib/seaty_reservation_web/components/core_components.ex:1107

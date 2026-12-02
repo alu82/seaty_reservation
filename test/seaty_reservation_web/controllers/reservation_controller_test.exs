@@ -38,6 +38,29 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
   }
 
   describe "CSV export" do
+    test "exports an empty file for a production without reservations", %{conn: conn} do
+      production = SeatyReservation.ProductionsFixtures.production_fixture()
+      reservation_fixture()
+      csv = conn |> reader_conn() |> get(~p"/reservations_csv?production_id=#{production}") |> response(200)
+      assert csv == ""
+    end
+
+    test "returns 404 for an unknown production", %{conn: conn} do
+      assert_error_sent 404, fn ->
+        conn |> reader_conn() |> get(~p"/reservations_csv?production_id=999999")
+      end
+    end
+
+    test "requires staff access for a scoped export", %{conn: conn} do
+      production = SeatyReservation.ProductionsFixtures.production_fixture()
+      path = ~p"/reservations_csv?production_id=#{production}"
+      assert conn |> get(path) |> redirected_to() == ~p"/users/log_in"
+      user = SeatyReservation.UsersFixtures.user_fixture()
+      denied = conn |> log_in_user(user) |> get(path)
+      assert redirected_to(denied) == ~p"/"
+      assert Phoenix.Flash.get(denied.assigns.flash, :error) == "You are not authorized to do this."
+    end
+
     test "omits access tokens and escapes spreadsheet formulas", %{conn: conn} do
       reservation = reservation_fixture(%{
         "name" => "=1+1",

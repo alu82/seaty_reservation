@@ -67,9 +67,9 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 class="text-sm font-medium">All reservations</h3>
-        <p class="text-sm text-text-secondary">Reservation data across all events.</p>
+        <p class="text-sm text-text-secondary">Reservation data across all events in this production.</p>
       </div>
-      <.link href={~p"/reservations_csv"} class={button_classes(:secondary)}>Export<span class="sr-only"> all reservations (all productions)</span></.link>
+      <.link href={~p"/reservations_csv?production_id=#{@production}"} class={button_classes(:secondary)}>Export<span class="sr-only"> all reservations for this production</span></.link>
     </div>
   </section>
 

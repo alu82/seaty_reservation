@@ -23,6 +23,33 @@ defmodule SeatyReservation.ReservationsTest do
       assert Reservations.list_reservations() == [reservation]
     end
 
+    test "list_reservations_for_production/1 scopes events and preserves cancellations and groups" do
+      production = SeatyReservation.ProductionsFixtures.production_fixture()
+      first = event_fixture(%{production_id: production.id})
+      second = event_fixture(%{production_id: production.id})
+      one = reservation_fixture(%{"event_id" => first.id})
+      two = reservation_fixture(%{"event_id" => first.id})
+      cancelled = reservation_fixture(%{"event_id" => second.id})
+      SeatyReservation.Repo.update!(Ecto.Changeset.change(cancelled,
+        seats: 0, prio: 0, internal_comment: "storniert"))
+      group = SeatyReservation.Repo.insert!(%Reservations.ReservationGroup{
+        event_id: first.id, number: 7
+      })
+      for reservation <- [one, two] do
+        SeatyReservation.Repo.update!(Ecto.Changeset.change(reservation,
+          reservation_group_id: group.id))
+      end
+      reservation_fixture()
+
+      reservations = Reservations.list_reservations_for_production(production.id)
+      assert Enum.sort(Enum.map(reservations, & &1.id)) == Enum.sort([one.id, two.id, cancelled.id])
+      assert Enum.all?(Enum.filter(reservations, &(&1.id in [one.id, two.id])), &(&1.group == 7))
+      assert Enum.find(reservations, &(&1.id == cancelled.id)).seats == 0
+
+      empty = SeatyReservation.ProductionsFixtures.production_fixture()
+      assert Reservations.list_reservations_for_production(empty.id) == []
+    end
+
     test "get_reservation!/1 returns the reservation with given id" do
       reservation = reservation_fixture()
       assert Reservations.get_reservation!(reservation.id) == reservation

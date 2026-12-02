@@ -6,6 +6,7 @@ defmodule SeatyReservationWeb.ReservationController do
   alias SeatyReservation.Reservations
   alias SeatyReservation.Reservations.Reservation
   alias SeatyReservation.Events
+  alias SeatyReservation.Productions
   alias SeatyReservation.ReservationEmail
   alias SeatyReservation.Mailer
 
@@ -32,8 +33,16 @@ defmodule SeatyReservationWeb.ReservationController do
     )
   end
 
-  def index_csv(conn, _params) do
-    reservations = Reservations.list_reservations()
+  def index_csv(conn, params) do
+    reservations =
+      case Map.fetch(params, "production_id") do
+        {:ok, id} ->
+          production = Productions.get_production!(id)
+          Reservations.list_reservations_for_production(production.id)
+
+        :error ->
+          Reservations.list_reservations()
+      end
 
     csv_data = convert_to_csv(reservations)
 

@@ -150,6 +150,18 @@ defmodule SeatyReservation.Reservations do
   end
 
   @doc """
+  Returns all reservations for the production's events, including cancelled reservations.
+  """
+  def list_reservations_for_production(production_id) do
+    from(r in Reservation,
+      join: e in assoc(r, :event),
+      where: e.production_id == ^production_id
+    )
+    |> with_group_number()
+    |> Repo.all()
+  end
+
+  @doc """
   Gets a single reservation.
 
   Raises `Ecto.NoResultsError` if the Reservation does not exist.

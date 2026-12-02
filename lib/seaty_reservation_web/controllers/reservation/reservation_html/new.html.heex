@@ -4,11 +4,13 @@
     <%= gettext("Nutzen Sie dieses Formular, um Karten für unsere Aufführungen zu reservieren.") %>
   </:subtitle>
 </.page_header>
+<% [contact_intro, contact_ending] = String.split(gettext("For any questions, please contact %{email}.", email: "%{email}"), "%{email}", parts: 2) %>
 <p class="mb-4 text-text-secondary [overflow-wrap:anywhere]">
-  <%= gettext("For questions, please email the box office.") %>
+  <%= contact_intro %>
   <a class={link_classes(:inline)} href={"mailto:#{box_office_email()}"}>
     <%= box_office_email() %>
   </a>
+  <%= contact_ending %>
 </p>
 
 <.reservation_form changeset={@changeset} action={~p"/reservations"} events={@events} />
