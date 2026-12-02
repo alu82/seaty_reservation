@@ -252,7 +252,6 @@ defmodule SeatyReservationWeb.ReservationController do
       "preferred_row",
       "comment",
       "internal_comment",
-      "token",
       "inserted_at"
     ]
 
@@ -271,7 +270,6 @@ defmodule SeatyReservationWeb.ReservationController do
           "preferred_row" => reservation.preferred_row,
           "comment" => reservation.comment,
           "internal_comment" => reservation.internal_comment,
-          "token" => reservation.token,
           "inserted_at" => reservation.inserted_at
         }
       end)
@@ -279,7 +277,7 @@ defmodule SeatyReservationWeb.ReservationController do
     # Use the CSV library to generate the CSV data with proper handling of special characters
     # CSV.encode/1 returns an enumerable that you can convert to a string
     rows
-    |> CSV.encode(headers: headers, separator: ?;)
+    |> CSV.encode(headers: headers, separator: ?;, escape_formulas: true)
     # Join the CSV rows with newlines
     |> Enum.join()
   end

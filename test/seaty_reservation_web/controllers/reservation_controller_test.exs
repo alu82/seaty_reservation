@@ -37,6 +37,42 @@ defmodule SeatyReservationWeb.ReservationControllerTest do
     "seats" => ""
   }
 
+  describe "CSV export" do
+    test "omits access tokens and escapes spreadsheet formulas", %{conn: conn} do
+      reservation = reservation_fixture(%{
+        "name" => "=1+1",
+        "contact" => "+1+1",
+        "comment" => "-1+1",
+        "preferred_row" => "@SUM(1)"
+      })
+
+      csv = conn |> editor_conn() |> get(~p"/reservations_csv") |> response(200)
+      [row] = [csv] |> CSV.decode!(headers: true, separator: ?;) |> Enum.to_list()
+
+      refute Map.has_key?(row, "token")
+      refute csv =~ reservation.token
+      assert row["name"] == "'=1+1"
+      assert row["contact"] == "'+1+1"
+      assert row["comment"] == "'-1+1"
+      assert row["preferred_row"] == "'@SUM(1)"
+      assert row["id"] == to_string(reservation.id)
+      assert row["seats"] == "2"
+
+      guest_page = get(build_conn(), ~p"/reservations/#{reservation.id}?token=#{reservation.token}")
+      assert html_response(guest_page, 200) =~ reservation.code
+    end
+
+    test "preserves quotes, separators and multiline text", %{conn: conn} do
+      comment = "Aisle; please\nGuest said \"thank you\""
+      reservation_fixture(%{"comment" => comment})
+
+      csv = conn |> editor_conn() |> get(~p"/reservations_csv") |> response(200)
+      [row] = [csv] |> CSV.decode!(headers: true, separator: ?;) |> Enum.to_list()
+
+      assert row["comment"] == comment
+    end
+  end
+
   describe "index" do
     test "lists all reservations", %{conn: conn} do
       conn =
