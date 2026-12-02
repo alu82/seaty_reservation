@@ -21,17 +21,26 @@ if System.get_env("PHX_SERVER") do
 end
 
 if config_env() == :prod do
+  smtp_relay = "smtp.ionos.de"
+
   config :seaty_reservation, SeatyReservation.Mailer,
     adapter: Swoosh.Adapters.SMTP,
-    relay: "smtp.ionos.de",
+    relay: smtp_relay,
     port: 587,
     username: System.get_env("SY_SMTP_USER"),
     password: System.get_env("SY_SMTP_PASSWORD"),
     ssl: false,
-    tls: :if_available,
+    tls: :always,
     auth: :always,
     tls_options: [
-      verify: :verify_none
+      versions: [:"tlsv1.2", :"tlsv1.3"],
+      verify: :verify_peer,
+      cacerts: :public_key.cacerts_get(),
+      server_name_indication: String.to_charlist(smtp_relay),
+      depth: 5,
+      customize_hostname_check: [
+        match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+      ]
     ]
 
   config :seaty_reservation,
