@@ -1,39 +1,76 @@
-<div class="max-w-2xl">
-  <.page_header>
-    Production <%= @production.id %>
+<div>
+  <.page_header compact>
+    <%= @production.name %>
+    <:subtitle>Production</:subtitle>
     <:actions :if={Authorization.update?(Authorization.can(@current_user.role), Production)}>
-      <.link href={~p"/productions/#{@production}/edit"} class={button_classes(:secondary)}>
-        Edit production
-      </.link>
+      <.link href={~p"/productions/#{@production}/edit"} class={button_classes(:secondary)}>Edit production</.link>
     </:actions>
   </.page_header>
 
-  <.list compact>
-    <:item title="Name"><%= @production.name %></:item>
-  </.list>
-
-  <section class="mt-8" aria-labelledby="production-events-heading">
-    <.section_header id="production-events-heading">
-      Events
+  <section class="border-t border-border pt-4" aria-labelledby="production-overview-heading">
+    <.section_header id="production-overview-heading">
+      Overview
       <:actions>
-        <.link href={~p"/events?production_id=#{@production}"} class={button_classes(:secondary)}>View events</.link>
+        <.link href={~p"/events?production_id=#{@production}"} class={link_classes(:navigation)}>View events</.link>
       </:actions>
     </.section_header>
-    <dl>
-      <dt class="text-text-secondary">Total reserved seats</dt>
-      <dd class="text-2xl font-semibold tabular-nums"><%= @reserved_seats %></dd>
+    <dl id="production-overview" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div :for={{label, value} <- [{"Events", @analytics.event_count}, {"Reserved seats", @analytics.reserved_seats}, {"Occupancy", "#{decimal(@analytics.occupancy)}%"}, {"Remaining capacity", @analytics.remaining_capacity}]}>
+        <dt class="text-sm text-text-secondary"><%= label %></dt>
+        <dd class="mt-1 text-2xl font-semibold tabular-nums"><%= value %></dd>
+      </div>
+    </dl>
+    <figure class="mt-4">
+      <div aria-hidden="true" class="h-2 overflow-hidden rounded-full bg-surface-hover">
+        <div class="h-full bg-interactive" style={"width: #{min(max(@analytics.occupancy, 0), 100)}%"}></div>
+      </div>
+      <figcaption class="mt-2 text-sm text-text-secondary">
+        <%= @analytics.reserved_seats %> of <%= @analytics.total_capacity %> seats reserved across all events.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="mt-4 border-t border-border pt-4" aria-labelledby="production-activity-heading">
+    <.section_header id="production-activity-heading">
+      Reservation activity
+      <:actions>
+        <nav aria-label="Reservation activity presentation" class="flex gap-1">
+          <.link :for={{mode, label} <- [{:cumulative, "Cumulative"}, {:weekly, "Weekly"}]} href={~p"/productions/#{@production}?activity=#{mode}"} aria-current={if @activity_mode == mode, do: "page"} class={button_classes(:filter)}><%= label %></.link>
+        </nav>
+      </:actions>
+    </.section_header>
+    <p class="mb-4 text-sm text-text-secondary">
+      Retrospective analysis of currently reserved seats grouped by reservation creation date.
+    </p>
+    <p :if={@analytics.undated_seats > 0} class="mb-4 text-sm text-text-secondary">
+      <%= @analytics.undated_seats %> reserved seats have no creation date and are excluded from the chart.
+    </p>
+    <%= if @analytics.activity == [] do %>
+      <p class="text-sm text-text-muted">No dated active reservations to display.</p>
+    <% else %>
+      <.activity_chart activity={@analytics.activity} mode={@activity_mode} capacity={@analytics.total_capacity} />
+    <% end %>
+  </section>
+
+  <section class="mt-4 border-t border-border pt-4" aria-labelledby="production-reservations-heading">
+    <.section_header id="production-reservations-heading">Reservations</.section_header>
+    <dl id="production-reservation-metrics" class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      <div :for={{label, value} <- [{"Active reservations", @analytics.active_count}, {"Cancelled reservations", @analytics.cancelled_count}, {"Average group size", decimal(@analytics.average_party_size)}]}>
+        <dt class="text-sm text-text-secondary"><%= label %></dt>
+        <dd class="mt-1 text-2xl font-semibold tabular-nums"><%= value %></dd>
+      </div>
     </dl>
   </section>
 
-  <section class="mt-8" aria-labelledby="production-reservations-heading">
-    <.section_header id="production-reservations-heading">
-      Reservations
-      <:actions>
-        <.link href={~p"/reservations_csv"} class={button_classes(:secondary)}>
-          Export all reservations
-        </.link>
-      </:actions>
-    </.section_header>
+  <section class="mt-4 border-y border-border py-4" aria-labelledby="production-reports-heading">
+    <.section_header id="production-reports-heading">Reports</.section_header>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 class="text-sm font-medium">All reservations</h3>
+        <p class="text-sm text-text-secondary">Reservation data across all events.</p>
+      </div>
+      <.link href={~p"/reservations_csv"} class={button_classes(:secondary)}>Export<span class="sr-only"> all reservations (all productions)</span></.link>
+    </div>
   </section>
 
   <.back navigate={~p"/productions"}>Back to productions</.back>

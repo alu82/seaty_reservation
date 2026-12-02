@@ -50,6 +50,8 @@ Respect existing resource relationships when designing navigation and contextual
 - Reservations provide access to their details and associated seating groups.
 - Contextual navigation should preserve the relevant resource scope where supported by existing functionality.
 
+Production detail pages are the primary location for production-wide analytics and reporting. Production, event, and reservation listings remain focused on operational workflows. Do not introduce a separate Reports resource, dashboard, or global navigation item.
+
 Do not introduce new routes or workflows solely to implement visual mockups.
 
 ### Listing Consistency
@@ -694,11 +696,9 @@ Recommended columns:
 - Events, if available
 - Actions
 
-The production detail page shows its total reserved seats and links to the scoped event listing. Its CSV action remains labeled Export all reservations because the file covers all productions.
-
 Do not introduce production attributes or states solely for presentation purposes.
 
-Avoid aggregate statistics unless they provide meaningful operational value.
+Keep production-wide analytical summaries on the production detail page rather than in the listing.
 
 ### Actions
 
@@ -706,9 +706,32 @@ Put Events and Edit production in the contextual menu. Place deletion on the pro
 
 Preserve all existing production functionality, authorization rules, and deletion safeguards.
 
+### Production Detail
+
+Use the production name as the page title, an optional Production subtitle, and the existing authorized Edit production action. Do not repeat the name in a separate detail field.
+
+Use the available content width, shared section headers, and subtle horizontal dividers. Use the compact page header followed by 16px top padding, and 16px margin plus 16px padding around section dividers, maintaining the standard 32px rhythm. Avoid decorative metric cards, shadows, and unnecessary icons. Overview metrics use four columns on desktop and two on mobile:
+
+- Associated events, including inactive events.
+- Total currently reserved seats.
+- Overall occupancy: sum of reserved seats divided by sum of event capacities, never an average of event percentages. Show zero for zero capacity.
+- Remaining physical capacity, distinct from public booking availability.
+
+Place one shared occupancy bar below the metrics, with exact reserved seats and total capacity. Clamp only the visual fill to the available width. The Overview header links to the event listing filtered by this production. Do not duplicate its event rows or introduce a performance breakdown table.
+
+Reservation activity offers Cumulative and Weekly presentations through ordinary GET links. Cumulative mode uses a vertical scale from zero to the production’s summed event capacity. Weekly mode scales from zero to the highest weekly seat count. Both include unlabeled gridlines at 25% and 75% of their respective vertical scales. Both use the same Monday-based UTC weeks from the first through the last dated active reservation, including weeks with no activity. Label the values as a retrospective analysis of **currently reserved seats grouped by reservation creation date**, not historical occupancy. Seat changes are attributed to the original creation date, cancellations contribute no seats, and deleted reservations are absent. Exclude undated seats from the chart and disclose their count if present. Show an empty state when no dated active reservations exist. Do not add historical tracking for this display.
+
+Keep chart axes legible on mobile by placing text outside the scalable SVG. Label date ticks with the corresponding Monday date only. Show every weekly label on tablet and desktop (`sm` and above), and up to three labels on mobile. Omit the redundant chart caption and long inline explanations; retain the concise retrospective analysis description and document historical limitations here. Provide an accessible chart description and expandable exact weekly values using the shared table component, including its standard header styling, cell padding, numeric alignment, and row density.
+
+Reservations shows active count (`seats > 0`), cancelled count (`seats = 0`), and Average group size using active reservations only. Empty productions display zero metrics.
+
+Reports contains only All reservations, described as Reservation data across all events, with an Export action. Preserve the existing CSV format, authorization, behavior, and scope: the existing export includes **all productions**; its API scope will be revised separately. Do not add report types or export formats.
+
 ## 15. Event Listing
 
 Display events using the shared table styling and page layout.
+
+Keep this listing operational. Do not add optional aggregate summaries or production-wide analytics; those belong on the production detail page. Preserve each individual event's occupancy indicator and exact capacity values.
 
 ### Page Header
 

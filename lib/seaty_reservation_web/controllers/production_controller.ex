@@ -26,10 +26,10 @@ defmodule SeatyReservationWeb.ProductionController do
     end
   end
 
-  def show(conn, %{"id" => id}) do
+  def show(conn, %{"id" => id} = params) do
     production = Productions.get_production!(id)
-    reserved_seats = Productions.count_reserved_seats(production)
-    render(conn, :show, production: production, reserved_seats: reserved_seats)
+    mode = if params["activity"] == "weekly", do: :weekly, else: :cumulative
+    render(conn, :show, production: production, analytics: Productions.analytics(production), activity_mode: mode)
   end
 
   def edit(conn, %{"id" => id}) do

@@ -7,6 +7,72 @@ defmodule SeatyReservation.Productions do
   alias SeatyReservation.Repo
 
   alias SeatyReservation.Productions.Production
+  alias SeatyReservation.Events.Event
+  alias SeatyReservation.Reservations.Reservation
+
+  @doc """
+  Production-wide current totals and retrospective activity, in Monday-based UTC weeks.
+
+  Activity attributes current seats to creation dates; it is not historical occupancy.
+  Event capacities are aggregated separately so reservation joins cannot multiply them.
+  """
+  def analytics(%Production{id: id}) do
+    events = Repo.one(
+      from e in Event, where: e.production_id == ^id,
+        select: %{event_count: count(e.id), total_capacity: coalesce(sum(e.total_seats), 0)}
+    )
+
+    reservations = from r in Reservation,
+      join: e in Event, on: r.event_id == e.id,
+      where: e.production_id == ^id
+
+    totals = Repo.one(
+      from r in reservations,
+        select: %{
+          reserved_seats: coalesce(sum(r.seats), 0),
+          active_count: coalesce(sum(fragment("CASE WHEN ? > 0 THEN 1 ELSE 0 END", r.seats)), 0),
+          cancelled_count: coalesce(sum(fragment("CASE WHEN ? = 0 THEN 1 ELSE 0 END", r.seats)), 0),
+          undated_seats: coalesce(sum(fragment("CASE WHEN ? IS NULL THEN ? ELSE 0 END", r.inserted_at, r.seats)), 0)
+        }
+    )
+
+    daily = Repo.all(
+      from r in reservations,
+        where: r.seats > 0 and not is_nil(r.inserted_at),
+        group_by: fragment("date(?)", r.inserted_at),
+        order_by: fragment("date(?)", r.inserted_at),
+        select: {type(fragment("date(?)", r.inserted_at), :date), sum(r.seats)}
+    )
+
+    events
+    |> Map.merge(totals)
+    |> Map.merge(%{
+      occupancy: if(events.total_capacity > 0, do: totals.reserved_seats / events.total_capacity * 100, else: 0.0),
+      remaining_capacity: max(events.total_capacity - totals.reserved_seats, 0),
+      average_party_size: if(totals.active_count > 0, do: totals.reserved_seats / totals.active_count, else: 0.0),
+      activity: weekly_activity(daily)
+    })
+  end
+
+  defp weekly_activity([]), do: []
+
+  defp weekly_activity(daily) do
+    weekly = Enum.reduce(daily, %{}, fn {date, seats}, acc ->
+      Map.update(acc, Date.beginning_of_week(date), seats, &(&1 + seats))
+    end)
+    first = daily |> hd() |> elem(0) |> Date.beginning_of_week()
+    last = daily |> List.last() |> elem(0) |> Date.beginning_of_week()
+
+    {points, _} =
+      first
+      |> Date.range(last, 7)
+      |> Enum.map_reduce(0, fn week, cumulative ->
+        seats = Map.get(weekly, week, 0)
+        {%{week: week, weekly: seats, cumulative: cumulative + seats}, cumulative + seats}
+      end)
+
+    points
+  end
 
   @doc """
   Returns the list of productions.

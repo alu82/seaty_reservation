@@ -69,6 +69,44 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
   describe "show production" do
     setup [:create_production]
 
+    test "chart modes share the range and current seats, with explicit retrospective labels", %{conn: conn, production: production} do
+      event = event_fixture(%{production_id: production.id})
+      reservation = reservation_fixture(%{"event_id" => event.id, "seats" => "3"})
+      reservation
+      |> Ecto.Changeset.change(inserted_at: ~N[2026-10-07 12:00:00])
+      |> SeatyReservation.Repo.update!()
+      reservation_fixture(%{"name" => "Unrelated guest", "seats" => "9"})
+      reader = reader_conn(conn)
+
+      for {mode, label, shape} <- [{"cumulative", "Cumulative", "polyline"}, {"weekly", "Weekly", "rect"}] do
+        page = reader |> get(~p"/productions/#{production}?activity=#{mode}") |> html_response(200)
+        document = Floki.parse_document!(page)
+        assert page =~ "Retrospective analysis of currently reserved seats grouped by reservation creation date."
+        assert [_] = Floki.find(document, "nav[aria-label='Reservation activity presentation'] a[aria-current=page][href='/productions/#{production.id}?activity=#{mode}']")
+        caption = document |> Floki.find("figure[aria-label]") |> Floki.attribute("aria-label") |> hd()
+        assert caption =~ "#{label} currently reserved seats"
+        refute Floki.text(Floki.find(document, "figure > div[aria-hidden=true]")) =~ "Week of"
+        assert page =~ "2026-10-05"
+        assert Floki.find(document, "#activity-chart-caption") == []
+        assert Floki.text(Floki.find(document, "#production-reservation-metrics dt")) =~ "Average group size"
+        assert [_] = Floki.find(document, "svg #{shape}")
+        expected_axis = if mode == "cumulative", do: ["42", "21.0", "0"], else: ["3", "1.5", "0"]
+        assert document |> Floki.find("figure[aria-label] > div.flex > div[aria-hidden=true] > span") |> Enum.map(&Floki.text/1) ==
+                 expected_axis
+        assert document |> Floki.find("#production-weekly-values td.tabular-nums.text-right") |> Enum.map(&Floki.text/1) == ["3", "3"]
+        assert Floki.find(document, "a[href='/productions/#{production.id}/edit']") == []
+        refute page =~ "Unrelated guest"
+      end
+
+      document = conn |> editor_conn() |> get(~p"/productions/#{production}?activity=invalid") |> html_response(200) |> Floki.parse_document!()
+      assert [_] = Floki.find(document, "nav[aria-label='Reservation activity presentation'] a[aria-current=page][href$='activity=cumulative']")
+      assert [_] = Floki.find(document, "a[href='/productions/#{production.id}/edit']")
+    end
+
+    test "analytics require staff authentication", %{conn: conn, production: production} do
+      assert conn |> get(~p"/productions/#{production}") |> redirected_to() == ~p"/users/log_in"
+    end
+
     test "summarizes events with the production's total reserved seats", %{conn: conn, production: production} do
       first = event_fixture(%{production_id: production.id, code: "FIRST"})
       second = event_fixture(%{production_id: production.id, code: "SECOND"})
@@ -80,9 +118,12 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
       page = conn |> reader_conn() |> get(~p"/productions/#{production}") |> html_response(200)
       document = Floki.parse_document!(page)
 
-      assert [events] = Floki.find(document, "section[aria-labelledby='production-events-heading']")
-      assert Floki.text(Floki.find(events, "dt")) == "Total reserved seats"
-      assert Floki.text(Floki.find(events, "dd")) == "9"
+      assert [events] = Floki.find(document, "section[aria-labelledby='production-overview-heading']")
+      assert Floki.find(events, "dt") |> Enum.map(&Floki.text/1) ==
+               ["Events", "Reserved seats", "Occupancy", "Remaining capacity"]
+      assert Floki.find(events, "dd") |> Enum.map(&Floki.text/1) == ["2", "9", "10.7%", "75"]
+      assert Floki.text(Floki.find(document, "main h1")) |> String.trim() == production.name
+      assert [_] = Floki.find(events, "a[href='/events?production_id=#{production.id}']")
       assert Floki.find(events, "table") == []
     end
 
@@ -95,13 +136,13 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
       page = reader |> get(~p"/productions/#{production}") |> html_response(200)
       document = Floki.parse_document!(page)
       assert [section] =
-               Floki.find(document, "section[aria-labelledby='production-events-heading'] + section")
+               Floki.find(document, "section[aria-labelledby='production-reports-heading']")
 
-      assert Floki.find(section, "#production-reservations-heading") |> Floki.text() |> String.trim() ==
-               "Reservations"
+      assert Floki.find(section, "#production-reports-heading") |> Floki.text() |> String.trim() ==
+               "Reports"
       assert [link] = Floki.find(section, "a[href='/reservations_csv']")
       assert Floki.find(document, "a[href='/reservations_csv']") == [link]
-      assert String.trim(Floki.text(link)) == "Export all reservations"
+      assert String.trim(Floki.text(link)) == "Export all reservations (all productions)"
       assert [path] = Floki.attribute(link, "href")
 
       download = get(reader, path)
@@ -127,9 +168,11 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
 
       conn = get(conn, ~p"/productions/#{id}")
       page = html_response(conn, 200)
-      assert page =~ "Production #{id}"
+      assert page =~ "Test Production"
       document = Floki.parse_document!(page)
-      assert Floki.text(Floki.find(document, "section[aria-labelledby='production-events-heading'] dd")) == "0"
+      assert Floki.find(document, "#production-overview dd") |> Enum.map(&Floki.text/1) ==
+               ["0", "0", "0.0%", "0"]
+      assert page =~ "No dated active reservations to display."
     end
 
     test "renders errors when data is invalid", %{conn: conn} do
