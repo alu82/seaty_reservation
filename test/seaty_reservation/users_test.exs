@@ -95,6 +95,13 @@ defmodule SeatyReservation.UsersTest do
   end
 
   describe "change_user_registration/2" do
+    test "keeps the default role when registration attributes include a role" do
+      changeset = Users.change_user_registration(%User{}, valid_user_attributes(role: :admin))
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_field(changeset, :role) == :user
+    end
+
     test "returns a changeset" do
       assert %Ecto.Changeset{} = changeset = Users.change_user_registration(%User{})
       assert changeset.required == [:password, :email]

@@ -3,6 +3,8 @@ defmodule SeatyReservationWeb.UserRegistrationControllerTest do
 
   import SeatyReservation.UsersFixtures
 
+  alias SeatyReservation.Users
+
   describe "GET /users/register" do
     test "renders registration page", %{conn: conn} do
       conn = get(conn, ~p"/users/register")
@@ -31,6 +33,12 @@ defmodule SeatyReservationWeb.UserRegistrationControllerTest do
 
       assert get_session(conn, :user_token)
       assert redirected_to(conn) == ~p"/"
+      assert %{role: :user} = Users.get_user_by_email(email)
+
+      denied_conn = get(conn, ~p"/users")
+      assert redirected_to(denied_conn) == ~p"/"
+      assert Phoenix.Flash.get(denied_conn.assigns.flash, :error) ==
+               "You are not authorized to do this."
 
       # Now do a logged in request and assert on the menu
       conn = get(conn, ~p"/")

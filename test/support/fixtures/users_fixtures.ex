@@ -15,10 +15,14 @@ defmodule SeatyReservation.UsersFixtures do
   end
 
   def user_fixture(attrs \\ %{}) do
+    attrs = valid_user_attributes(attrs)
+
     {:ok, user} =
-      attrs
-      |> valid_user_attributes()
-      |> SeatyReservation.Users.register_user()
+      if Map.has_key?(attrs, :role) do
+        SeatyReservation.Users.create_user(attrs)
+      else
+        SeatyReservation.Users.register_user(attrs)
+      end
 
     user
   end
