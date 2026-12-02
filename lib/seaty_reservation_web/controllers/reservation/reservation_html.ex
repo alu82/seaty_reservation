@@ -96,7 +96,7 @@ defmodule SeatyReservationWeb.ReservationHTML do
           >
             <.icon
               name={if @needs_follow_up, do: "hero-flag-solid", else: "hero-flag"}
-              class={["h-5 w-5", if(@needs_follow_up, do: "text-warning", else: "text-text-secondary")]}
+              class={if @needs_follow_up, do: "h-5 w-5 text-warning", else: "h-5 w-5 text-text-secondary"}
             />
           </.button>
         </.form>
