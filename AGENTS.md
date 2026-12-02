@@ -53,6 +53,61 @@ Controllers delegate business logic to contexts.
 - Extend existing contexts before creating new ones.
 - Prefer conventional Phoenix and Ecto patterns over custom abstractions.
 
+## UI/UX
+
+The admin interface is a functional management tool. Prioritize clarity, information density, consistency, accessibility, and efficient workflows over decorative design.
+
+### Design System
+
+- Follow the design system documented in `docs/design-system.md`.
+- Preserve the existing visual identity and petrol-colored branding.
+- Use semantic design tokens instead of hardcoded colors.
+- Reuse shared components in `lib/seaty_reservation_web/components/`.
+- Extend existing components before introducing new ones.
+- Use Tailwind and existing frontend dependencies. Do not introduce additional UI frameworks.
+
+### Interactive Elements
+
+- Maintain a clear hierarchy between primary, secondary, tertiary, and destructive actions.
+- Generally use only one visually dominant primary action per page.
+- Distinguish navigation, filters, statuses, and actions visually and semantically.
+- Use consistent link styling, icon sizes, and interaction states.
+- Keep frequently used actions directly accessible.
+- Use contextual menus for less frequently used row actions where appropriate.
+- Preserve authorization checks and destructive action safeguards.
+
+### Layout and Typography
+
+- Use consistent page headers, section headers, spacing, typography, and border radii.
+- Prefer compact layouts with sufficient information density.
+- Avoid excessive whitespace, decorative cards, shadows, and unnecessary animations.
+- Use sentence case for headings, labels, and buttons.
+- Follow the localization rules in the Development section.
+
+### Listings
+
+- Use consistent table styling across administrative listing pages.
+- Prefer expandable table rows for records with additional details.
+- Align numeric columns consistently.
+- Use subtle row highlighting only when it communicates a meaningful state.
+- Make relevant operational information immediately visible.
+- Adapt listings and toolbars appropriately for smaller screens.
+
+### Accessibility
+
+- Ensure keyboard navigation and visible focus states.
+- Use semantic HTML and accessible names for interactive elements.
+- Provide tooltips for ambiguous icon-only controls.
+- Do not rely on color alone to communicate meaning.
+- Ensure sufficient color contrast.
+
+### Implementation
+
+- Keep presentation logic in the web layer and business logic in contexts.
+- Preserve existing functionality, authorization, and domain rules when refactoring UI components.
+- Treat mockups in `docs/mockups/` as visual references, not pixel-perfect specifications.
+- Update the design-system documentation when introducing or changing shared design conventions.
+
 ## Domain Rules
 
 ### Event
@@ -62,6 +117,7 @@ A theatre performance with:
 - date
 - `total_seats`
 - `active`
+- `waitlist_enabled` (defaults to true)
 
 An event has many reservations.
 
@@ -81,9 +137,15 @@ Reservation codes are unique within an event.
 
 ### Priority
 
-- Lower numbers represent higher priority.
-- New reservations receive `min(existing_prio) - 5`.
+- The allocator considers larger `prio` values first and breaks ties by reservation code.
+- New reservations receive the event's lowest nonzero priority minus 5, or 995 if there is no nonzero priority.
 - Cancelled reservations always have `prio = 0`.
+
+### Seating Groups
+
+- A seating group belongs to one event and contains at least two active reservations. Each reservation can belong to one group.
+- Creating a group or adding members gives all selected members the rounded, seat-weighted average of their priorities. Staff can also set a shared priority on the group page.
+- Removing a member preserves its current priority. Cancellation clears membership and resets priority to zero. A group dissolves when fewer than two members remain. Deleting or dissolving a group keeps the remaining reservations and their priorities.
 
 ### Guest Access
 
@@ -99,12 +161,14 @@ There is no guest login.
 
 ### Cancellation
 
-Cancellation is always a soft cancel:
+Cancelling a reservation performs a soft cancel:
 
 - `seats = 0`
 - `prio = 0`
 - `internal_comment = "storniert"`
 - send cancellation email
+
+Staff with reservation delete permission can permanently remove a reservation through the separate delete action.
 
 ### Capacity
 
@@ -116,7 +180,17 @@ Both creation and updates enforce:
 reserved + requested <= total_seats
 ```
 
-Seat allocation is handled by the `Allocations` context. Allocations are persisted to the database and can be created, viewed, and deleted through the event detail page.
+### Waiting Lists
+
+- An entry belongs to one performance and covers the guest's full requested party. Multiple entries may share an email address for the same performance.
+- Each event has a `waitlist_enabled` flag that defaults to true and controls new signups. Guests can join an active performance's list when signups are enabled and their request exceeds public availability. Any active waiting-list entry makes public availability zero until the list clears. Both signup and direct booking recheck availability in the Reservations context.
+- The guest selects a cutoff relative to the performance's local start time. Expired entries are excluded immediately and cleaned up when a new signup succeeds for the same performance.
+- Staff see entries in arrival order and may book any active entry that fits. Creating the reservation and consuming the entry happen in one transaction. The confirmation email is sent after commit.
+- Guests email the box office to withdraw. Staff use reservation update permission to book a waiting party and reservation delete permission to remove an entry. Balcony consent defaults to false. A positive selection carries into the reservation's internal comment for staff to use when assigning seats.
+
+### Allocation
+
+The `Allocations` context seats each individual reservation or seating group in one contiguous block within a row. It starts with a greedy pass in priority order. If any groups remain unseated, bounded backtracking explores alternate placements and keeps the best result found, favoring higher-priority groups. Allocations are persisted and can be created, viewed, and deleted through the event detail page.
 
 ### Authorization
 
@@ -125,14 +199,14 @@ Access is role-based, enforced by the `Authorization` context and two router pip
 - `:authenticated` — requires a logged-in user (`UserAuth.require_authenticated_user/2`).
 - `:authorized` — checks the per-route permission declared via `private: %{authorization: {:action, Schema}}` (`UserAuth.check_authorization/2`).
 
-Guest reservation routes (`/`, `/reservations/new`, `/reservations/:id`, `POST /reservations`) use `:authorized` only, so anonymous guests may create and view their own reservations by token. All admin routes (events, productions, reservations management, allocations, users) require both pipelines.
+Guest reservation routes (`/`, `/reservations/new`, `/reservations/:id`, `POST /reservations`) use `:authorized` only, so anonymous guests may create and view their own reservations by token. All admin routes (events, productions, reservations management, seating groups, allocations, users) require both pipelines.
 
 Roles (`User.role`, `Ecto.Enum`, defined in `Authorization.can/1`):
 
 - `anonymous` — create/show `Reservation`
 - `user` — same as anonymous (default for new accounts)
-- `reader` — read events, productions, reservations, allocations
-- `editor` — full CRUD on events, productions, reservations, allocations
+- `reader` — read events, productions, reservations, seating groups, allocations
+- `editor` — full CRUD on events, productions, reservations, seating groups, allocations
 - `admin` — full CRUD including users
 
 Permission grants are declared in `Authorization.can/1`. Do not expose admin actions on routes missing the `:authorized` pipeline, and keep new admin routes under the `:authenticated` + `:authorized` scope.
@@ -167,7 +241,7 @@ Do not execute `mix format`.
 
 Schema changes require an Ecto migration.
 
-Customer-facing text must use Gettext with both German and English translations.
+Customer-facing text must use Gettext with both German and English translations. Write staff-facing admin text directly in English. Shared components use English on admin routes.
 
 ## Important Files
 
@@ -175,6 +249,8 @@ Customer-facing text must use Gettext with both German and English translations.
 - `mix.exs` — dependencies
 - `config/runtime.exs` — production configuration
 - `build-deploy.sh` — production build
+- `docs/design-system.md` — UI/UX conventions, design tokens, and shared components
+- `docs/mockups/` — visual references for UI implementation
 
 ## Constraints
 
@@ -182,7 +258,7 @@ Never:
 
 - commit secrets
 - remove the capacity guard
-- expose admin functionality outside the `:auth` pipeline
+- expose admin functionality outside the `:authenticated` and `:authorized` pipelines
 - edit generated assets under `priv/static/assets`
 
 Always:

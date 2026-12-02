@@ -4,7 +4,7 @@ import Config
 config :seaty_reservation, SeatyReservation.Repo,
   database:
     Path.expand(
-      "/home/aludwig/Documents/svb/2025/db/seaty_reservation_2025_prod.db",
+      System.get_env("SY_DATABASE_PATH", "../seaty_reservation_dev.db"),
       Path.dirname(__ENV__.file)
     ),
   pool_size: 5,

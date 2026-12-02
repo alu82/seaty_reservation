@@ -1,0 +1,55 @@
+<.page_header>
+  <%= if @group, do: "Seating group #{@group.number}", else: "Create seating group" %>
+  <:subtitle>Event <%= @event.code %> · <%= format_datetime(@event.datetime) %></:subtitle>
+</.page_header>
+
+<.form
+  :if={@editable}
+  for={%{}}
+  action={if @group, do: ~p"/events/#{@event}/reservation_groups/#{@group}/review", else: ~p"/events/#{@event}/reservation_groups/review"}
+  method="post"
+  class="space-y-8"
+>
+  <section :if={@group} aria-labelledby="current-members-heading">
+    <.section_header id="current-members-heading">Current members</.section_header>
+    <.bookings_table id="group-members" label="Current members" reservations={@members} selected={@selected} editable />
+  </section>
+
+  <section aria-labelledby="available-reservations-heading" data-group-available>
+    <.section_header id="available-reservations-heading">Available reservations</.section_header>
+    <div :if={@available != []} hidden data-group-search class="mb-4 max-w-xs">
+      <.search_input id="group-search" label="Find by name, code, or comment" />
+      <span class="sr-only" aria-live="polite" data-group-search-status></span>
+    </div>
+    <.bookings_table id="available-reservations" label="Available reservations" reservations={@available} selected={@selected} editable />
+    <div :if={@available != []} hidden data-group-search-empty>
+      <.empty_state>No reservations match your search.</.empty_state>
+    </div>
+  </section>
+
+  <.button type="submit">Review group</.button>
+</.form>
+
+<section :if={!@editable} aria-labelledby="group-members-heading">
+  <.section_header id="group-members-heading">Current members</.section_header>
+  <.bookings_table id="group-members" label="Current members" reservations={@members} />
+</section>
+
+<section :if={@group && @editable} aria-labelledby="group-settings-heading" class="mt-8">
+  <.section_header id="group-settings-heading">Group settings</.section_header>
+  <.form for={%{}} action={~p"/events/#{@event}/reservation_groups/#{@group}/priority"} method="patch" class="mb-4 flex flex-wrap items-end gap-3">
+    <.input type="number" id="group-priority" name="priority" label="Priority" value={List.first(@members) && hd(@members).prio} required />
+    <.button type="submit" variant={:secondary}>Set priority</.button>
+  </.form>
+</section>
+
+<.delete_section
+  :if={@group && @editable && Authorization.delete?(Authorization.can(@current_user.role), ReservationGroup)}
+  action={~p"/events/#{@event}/reservation_groups/#{@group}"}
+  label="Delete seating group"
+  confirm="Delete this group and keep its reservations?"
+>
+  Deleting this group keeps its reservations and their priorities.
+</.delete_section>
+
+<.back navigate={~p"/reservations?event_id=#{@event.id}"}>Back to reservations</.back>

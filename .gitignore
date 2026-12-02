@@ -40,4 +40,5 @@ npm-debug.log
 *.db-*
 
 .env
+mise.local.toml
 

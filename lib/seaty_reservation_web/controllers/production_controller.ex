@@ -5,7 +5,7 @@ defmodule SeatyReservationWeb.ProductionController do
   alias SeatyReservation.Productions.Production
 
   def index(conn, _params) do
-    productions = Productions.list_productions()
+    productions = Productions.list_productions_with_event_counts()
     render(conn, :index, productions: productions)
   end
 
@@ -28,7 +28,8 @@ defmodule SeatyReservationWeb.ProductionController do
 
   def show(conn, %{"id" => id}) do
     production = Productions.get_production!(id)
-    render(conn, :show, production: production)
+    reserved_seats = Productions.count_reserved_seats(production)
+    render(conn, :show, production: production, reserved_seats: reserved_seats)
   end
 
   def edit(conn, %{"id" => id}) do

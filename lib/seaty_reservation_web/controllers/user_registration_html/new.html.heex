@@ -1,15 +1,15 @@
 <div class="mx-auto max-w-sm">
-  <.header class="text-center">
+  <.page_header>
     Register
-  </.header>
+  </.page_header>
 
-  <.simple_form :let={f} for={@changeset} action={~p"/users/register"}>
+  <.simple_form compact :let={f} for={@changeset} action={~p"/users/register"}>
     <.error :if={@changeset.action == :insert}>
-      Oops, something went wrong! Please check the errors below.
+      Check the highlighted fields and try again.
     </.error>
 
-    <.input field={f[:email]} type="email" label="Email" required />
-    <.input field={f[:password]} type="password" label="Password" required />
+    <.input field={f[:email]} type="email" label="Email" autocomplete="email" required />
+    <.input field={f[:password]} type="password" label="Password" autocomplete="new-password" required />
 
     <:actions>
       <.button phx-disable-with="Creating account..." class="w-full">Create an account</.button>

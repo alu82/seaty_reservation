@@ -1,23 +1,23 @@
 <div class="mx-auto max-w-sm">
-  <.header class="text-center">
-    Login
-  </.header>
+  <.page_header>
+    Log in
+  </.page_header>
 
-  <.simple_form :let={f} for={@conn.params["user"]} as={:user} action={~p"/users/log_in"}>
+  <.simple_form compact :let={f} for={@conn.params["user"]} as={:user} action={~p"/users/log_in"}>
     <.error :if={@error_message}>{@error_message}</.error>
 
-    <.input field={f[:email]} type="email" label="Email" required />
-    <.input field={f[:password]} type="password" label="Password" required />
+    <.input field={f[:email]} type="email" label="Email" autocomplete="email" required />
+    <.input field={f[:password]} type="password" label="Password" autocomplete="current-password" required />
 
     <:actions :let={f}>
       <.input field={f[:remember_me]} type="checkbox" label="Keep me logged in" />
-      <.link href={~p"/users/reset_password"} class="text-sm font-semibold">
+      <.link href={~p"/users/reset_password"} class={[link_classes(:inline), "text-sm"]}>
         Forgot your password?
       </.link>
     </:actions>
     <:actions>
       <.button phx-disable-with="Logging in..." class="w-full">
-        Log in <span aria-hidden="true">→</span>
+        Log in <.icon name="hero-arrow-right-mini" class="h-4 w-4" />
       </.button>
     </:actions>
   </.simple_form>

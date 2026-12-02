@@ -1,16 +1,15 @@
-<.header>
-  <%= gettext("Neue Reservierung anlegen.") %>
+<.page_header>
+  <%= gettext("Make a reservation") %>
   <:subtitle>
     <%= gettext("Nutzen Sie dieses Formular, um Karten für unsere Aufführungen zu reservieren.") %>
   </:subtitle>
-</.header>
-<div class="text-sm text-zinc-600">
-  Für alle Fragen können Sie sich gerne an
-  <a class="underline" href="mailto:kartenreservierung@suedtiroler-volksbuehne.de">
-    kartenreservierung@suedtiroler-volksbuehne.de
+</.page_header>
+<p class="mb-4 text-text-secondary [overflow-wrap:anywhere]">
+  <%= gettext("For questions, please email the box office.") %>
+  <a class={link_classes(:inline)} href={"mailto:#{box_office_email()}"}>
+    <%= box_office_email() %>
   </a>
-  wenden.
-</div>
+</p>
 
 <.reservation_form changeset={@changeset} action={~p"/reservations"} events={@events} />
 

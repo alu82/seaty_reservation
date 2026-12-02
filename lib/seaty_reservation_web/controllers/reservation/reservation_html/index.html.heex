@@ -1,46 +1,219 @@
-<.header>
-  Listing Reservations
+<.page_header compact>
+  Reservations
   <:actions>
-    <.link href={~p"/reservations/new"}>
-      <.button>New Reservation</.button>
+    <.link
+      href={~p"/reservations/new"}
+      class={button_classes(:primary)}
+    >
+      New reservation
     </.link>
   </:actions>
-</.header>
+</.page_header>
 
-<div class="text-sm font-semibold leading-6 text-zinc-900 hover:text-zinc-700">
-  <span :for={event <- @events}>
-    <.link href={~p"/reservations/?event_id=#{event}"}>
-      [ <%= format_datetime(event.datetime) %> ]
-    </.link>
-  </span>
-  <span>
-    <.link href={~p"/reservations/"}>
-      [ All ]
-    </.link>
-  </span>
+<.resource_tabs label="Filter reservations by event">
+  <:item
+    href={reservation_filter_path(nil, @search, @todo_only)}
+    current={is_nil(@event)}
+  >
+    All events
+  </:item>
+  <:item
+    :for={{event, label, subtitle} <- event_tab_labels(@events)}
+    href={reservation_filter_path(event, @search, @todo_only)}
+    current={@event != nil && @event.id == event.id}
+    subtitle={subtitle}
+  >
+    <%= label %>
+  </:item>
+</.resource_tabs>
+
+<% result_count = length(@reservations) %>
+<.listing_toolbar result_id="reservation-result-count">
+  <:search_toggle>
+    <div hidden class="sm:hidden">
+      <.button
+        type="button"
+        variant={:tertiary}
+        size={:icon}
+        class="aria-expanded:bg-selected"
+        aria-label="Search reservations"
+        title="Search reservations"
+        aria-controls="reservation-search-panel"
+        aria-expanded="false"
+        data-reservation-search-toggle
+      >
+        <.icon name="hero-magnifying-glass" class="h-5 w-5" />
+      </.button>
+    </div>
+  </:search_toggle>
+  <:search>
+    <div id="reservation-search-panel" hidden class="order-last w-full sm:order-none sm:w-auto sm:min-w-[15rem] sm:max-w-xs sm:flex-1">
+      <.search_input id="reservation-search" label="Search reservations" value={@search} />
+    </div>
+  </:search>
+
+  <form action={~p"/reservations"} method="get" aria-label="Filter reservations by to-do status" id="reservation-todo-filter">
+    <input :if={@event} type="hidden" name="event_id" value={@event.id} />
+    <input type="hidden" name="q" value={@search} disabled={@search == ""} />
+    <.button
+      type="submit"
+      variant={:filter}
+      size={:compact}
+      name="todo"
+      value={if @todo_only, do: "0", else: "1"}
+      aria-pressed={to_string(@todo_only)}
+    >
+      <.icon name={if @todo_only, do: "hero-flag-solid", else: "hero-flag"} class="h-4 w-4" />
+      To do (<%= @todo_count %>)
+    </.button>
+  </form>
+
+  <div :if={result_count > 0} id="reservation-details-controls">
+    <.table_details_controls table_id="reservations" label="Reservation details view" />
+  </div>
+  <:results>
+    <span aria-live="polite">
+      <%= result_count %> <%= if result_count == 1, do: "reservation", else: "reservations" %>
+    </span>
+  </:results>
+</.listing_toolbar>
+
+<% permissions = Authorization.can(@current_user.role) %>
+<% can_edit = Authorization.update?(permissions, Reservation) %>
+<% can_edit_group = Authorization.update?(permissions, ReservationGroup) %>
+<% list_params = Map.put(reservation_filter_params(@event, @search, @todo_only), :from_list, "1") %>
+<% event_labels = reservation_event_labels(@reservations) %>
+
+<div id="reservation-search-empty" hidden class="mt-4">
+  <.empty_state>No reservations match your search.</.empty_state>
+</div>
+
+<div :if={result_count == 0} id="reservation-scope-empty" class="mt-4">
+  <.empty_state><%= if @todo_only, do: "No reservations to do.", else: "No reservations yet." %></.empty_state>
 </div>
 
 <.table
+  :if={result_count > 0}
   id="reservations"
+  label="Reservations"
+  class="mt-4"
+  reflow
   rows={@reservations}
-  row_click={&JS.navigate(~p"/reservations/#{&1}?token=#{&1.token}")}
+  row_id={&"reservation-#{&1.id}"}
+  expand_label={&"Details for reservation #{&1.code}"}
 >
-  <:col :let={reservation} label="Event"><%= reservation.event_id %></:col>
-  <:col :let={reservation} label="Prio"><%= reservation.prio %></:col>
-  <:col :let={reservation} label="Sitze"><%= reservation.seats %></:col>
-  <:col :let={reservation} label="Order date">
-    <%= format_datetime(reservation.inserted_at) %>
+  <:col :let={reservation} label="Priority" class="reservation-priority" numeric><%= reservation.prio %></:col>
+  <:col :let={reservation} label="Reservation code" class="reservation-code">
+    <.link href={~p"/reservations/#{reservation}?token=#{reservation.token}"} class={link_classes(:entity)}>
+      <span data-reservation-search-field><%= reservation.code %></span>
+    </.link>
   </:col>
-  <:col :let={reservation} label="Code"><%= reservation.code %></:col>
-  <:col :let={reservation} label="Name"><%= reservation.name %></:col>
-  <:col :let={reservation} label="Contact"><%= reservation.contact %></:col>
-  <:col :let={reservation} label="Group"><%= reservation.group %></:col>
-  <:col :let={reservation} label="Preferred row"><%= reservation.preferred_row %></:col>
-  <:col :let={reservation} label="Comment"><%= reservation.comment %></:col>
-  <:col :let={reservation} label="Internal Comment"><%= reservation.internal_comment %></:col>
+  <:col :let={reservation} label="Name" class="reservation-name">
+    <div class="sm:min-w-[7rem] [overflow-wrap:anywhere]" data-reservation-search-field><%= reservation.name %></div>
+  </:col>
+  <:col :let={reservation} label="Seats" class="reservation-seats" numeric>
+    <%= reservation.seats %>
+    <span class="sm:hidden" aria-hidden="true"><%= if reservation.seats == 1, do: "seat", else: "seats" %></span>
+  </:col>
+  <:col :let={reservation} label="Flags" class="reservation-flags">
+    <.reservation_flags reservation={reservation} can_edit={can_edit} list_params={list_params} />
+  </:col>
   <:action :let={reservation}>
-    <.link navigate={~p"/reservations/#{reservation}/edit"}>Edit</.link>
+    <.row_actions id={"reservation-#{reservation.id}-actions"} label={"Reservation #{reservation.code}"}>
+      <:item
+        href={~p"/reservations/#{reservation}?token=#{reservation.token}"}
+        icon="hero-arrow-top-right-on-square"
+        label="View reservation"
+      />
+      <:item
+        :if={can_edit}
+        href={~p"/reservations/#{reservation}/edit?#{list_params}"}
+        icon="hero-pencil-square"
+        label="Edit reservation"
+      />
+      <:item
+        :if={reservation.reservation_group_id && Authorization.show?(permissions, ReservationGroup)}
+        href={~p"/events/#{reservation.event_id}/reservation_groups/#{reservation.reservation_group_id}"}
+        icon="hero-user-group"
+        label="View seating group"
+      />
+      <:item
+        :if={can_edit && reservation.seats > 0}
+        action={~p"/reservations/#{reservation}/cancel?#{list_params}"}
+        method={:patch}
+        icon="hero-x-circle"
+        label="Cancel reservation"
+        confirm="Cancel Reservation: Are you sure?"
+        destructive
+      />
+    </.row_actions>
   </:action>
+  <:details :let={reservation}>
+    <div class="reservation-detail-flags mb-3 border-b border-border pb-3 sm:hidden" role="group" aria-label="Flags">
+      <p class="mb-1 text-xs font-medium text-text-muted" aria-hidden="true">Flags</p>
+      <.reservation_flags reservation={reservation} can_edit={can_edit} list_params={list_params} empty_label="None" />
+    </div>
+    <dl class="grid grid-cols-2 gap-x-6 gap-y-3">
+      <.reservation_field label="Priority" class="sm:hidden">
+        <span class="tabular-nums"><%= reservation.prio %></span>
+      </.reservation_field>
+      <.reservation_field label="Created on">
+        <span class="tabular-nums"><%= format_datetime(reservation.inserted_at) %></span>
+      </.reservation_field>
+      <.reservation_field label="Email" class="col-span-2 sm:col-span-1">
+        <span data-reservation-search-field><%= reservation.contact %></span>
+      </.reservation_field>
+      <.reservation_field
+        :for={{label, comment} <- [{"Comment", reservation.comment}, {"Internal comment", reservation.internal_comment}]}
+        label={label}
+        class="col-span-2 sm:col-span-1"
+      >
+        <span class="whitespace-pre-wrap" data-reservation-search-field={comment not in [nil, ""]}><%= field_text(comment) %></span>
+      </.reservation_field>
+      <.reservation_field label="Event" class="col-span-2 sm:col-span-1">
+        <% {label, subtitle} = Map.fetch!(event_labels, reservation.event_id) %>
+        <.link href={reservation_filter_path(reservation.event, @search, @todo_only)} class={link_classes(:inline)}>
+          <%= label %>
+        </.link>
+        <span :if={subtitle} class="block text-compact text-text-secondary"><%= subtitle %></span>
+      </.reservation_field>
+    </dl>
+  </:details>
 </.table>
 
-<.link navigate={~p"/reservations_csv"}>Download</.link>
+<section id="groups" aria-labelledby="groups-heading" class="mt-8">
+  <.section_header id="groups-heading">
+    Seating groups
+    <:actions :if={@event && can_create_group?(@current_user)}>
+      <.link href={~p"/events/#{@event}/reservation_groups/new"} class={button_classes(:secondary)}>
+        Create seating group
+      </.link>
+    </:actions>
+  </.section_header>
+
+  <.table scroll id="reservation-groups" label="Seating groups" rows={@groups}>
+    <:col :let={group} label="Group">
+      <.link href={~p"/events/#{group.event_id}/reservation_groups/#{group.id}"} class={link_classes(:entity)}>
+        Group <%= group.number %>
+      </.link>
+    </:col>
+    <:col :if={is_nil(@event)} :let={group} label="Event">
+      <.link href={~p"/reservations?event_id=#{group.event_id}"} class={link_classes(:inline)}>
+        <%= group.event_code %> · <%= format_datetime(group.event_datetime) %>
+      </.link>
+    </:col>
+    <:col :let={group} label="Reservations" numeric><%= group.bookings %></:col>
+    <:col :let={group} label="Seats" numeric><%= group.seats %></:col>
+    <:col :let={group} label="Priority" numeric><%= group.priority %></:col>
+    <:action :if={can_edit_group} :let={group}>
+      <.row_actions id={"seating-group-#{group.id}-actions"} label={"Seating group #{group.number}"}>
+        <:item
+          href={~p"/events/#{group.event_id}/reservation_groups/#{group.id}"}
+          icon="hero-pencil-square"
+          label="Edit seating group"
+        />
+      </.row_actions>
+    </:action>
+    <:empty><%= if @event, do: "No seating groups yet for this event.", else: "No seating groups yet." %></:empty>
+  </.table>
+</section>

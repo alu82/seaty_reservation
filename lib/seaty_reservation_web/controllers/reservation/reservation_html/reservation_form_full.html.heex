@@ -1,20 +1,35 @@
-<.simple_form :let={f} for={@changeset} action={@action}>
+<.simple_form compact :let={f} for={@changeset} action={@action}>
   <.error :if={@changeset.action}>
-    Oops, something went wrong! Please check the errors below.
+    Check the highlighted fields and try again.
   </.error>
-  <.input field={f[:event_id]} type="select" label="Event" options={format_events(@events)} />
-  <.input field={f[:prio]} type="number" label="Prio" />
-  <.input field={f[:seats]} type="number" label="Anzahl Sitze" min="0" max="50" />
+  <.input field={f[:event_id]} type="select" label="Event" options={format_events(@events, "seats available")} />
+  <.input :if={!@changeset.data.reservation_group_id} field={f[:prio]} type="number" label="Priority" />
+  <.link
+    :if={@changeset.data.reservation_group_id}
+    href={~p"/events/#{@changeset.data.event_id}/reservation_groups/#{@changeset.data.reservation_group_id}"}
+    class={link_classes(:inline)}
+  >
+    Manage seating group
+  </.link>
+  <.input field={f[:seats]} type="number" label="Seats" min="0" max="50" />
   <.input field={f[:name]} type="text" label="Name" />
-  <.input field={f[:contact]} type="email" label="E-Mail" />
-  <.input field={f[:group]} type="number" label="Group" />
+  <.input field={f[:contact]} type="email" label="Email" />
   <.input field={f[:preferred_row]} type="text" label="Preferred row" />
   <.input field={f[:comment]} type="text" label="Comment" />
-  <.input field={f[:internal_comment]} type="text" label="Internal Comment" />
+  <.input field={f[:internal_comment]} type="text" label="Internal comment" />
   <.input field={f[:token]} type="text" label="Token" disabled />
-  <.input field={f[:resend_mail]} type="checkbox" label="Resend confirmation Mail" />
+  <.input field={f[:resend_mail]} type="checkbox" label="Resend confirmation email" />
 
   <:actions>
-    <.button>Save Reservation</.button>
+    <div class="flex flex-wrap gap-2">
+      <.button type="submit">Save reservation</.button>
+      <.button
+        :if={@changeset.data.seats > 0 && @changeset.data.follow_up_status == :open}
+        type="submit"
+        variant={:secondary}
+        name="complete_follow_up"
+        value="1"
+      >Save and mark done</.button>
+    </div>
   </:actions>
 </.simple_form>

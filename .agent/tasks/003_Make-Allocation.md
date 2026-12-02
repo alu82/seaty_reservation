@@ -1,5 +1,7 @@
 # ID-003: Make Allocation
 
+This story records the original allocation design. See the [current seating group and allocation guide](../../README.md#seating-groups-and-allocations) for the staff workflow.
+
 ## User story
 
 As the reservation responsible, I want to be able to make the allocation, in oder to not have to switch tools.

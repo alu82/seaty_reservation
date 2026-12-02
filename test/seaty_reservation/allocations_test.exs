@@ -14,7 +14,6 @@ defmodule SeatyReservation.AllocationsTest do
         SeatyReservation.ReservationsFixtures.reservation_fixture(%{
           "event_id" => event.id,
           "seats" => 2,
-          "group" => 1,
           "code" => "R001",
           "prio" => 100
         })
@@ -50,7 +49,6 @@ defmodule SeatyReservation.AllocationsTest do
         SeatyReservation.ReservationsFixtures.reservation_fixture(%{
           "event_id" => event.id,
           "seats" => 25,
-          "group" => 1,
           "code" => "R001",
           "prio" => 100
         })
@@ -71,7 +69,6 @@ defmodule SeatyReservation.AllocationsTest do
         SeatyReservation.ReservationsFixtures.reservation_fixture(%{
           "event_id" => event.id,
           "seats" => 25,
-          "group" => 1,
           "prio" => 100
         })
 
@@ -79,9 +76,12 @@ defmodule SeatyReservation.AllocationsTest do
         SeatyReservation.ReservationsFixtures.reservation_fixture(%{
           "event_id" => event.id,
           "seats" => 25,
-          "group" => 1,
           "prio" => 100
         })
+
+      ids = Enum.map([reservation1, reservation2], &to_string(&1.id))
+      {:ok, review} = SeatyReservation.Reservations.review_group(event, nil, ids)
+      {:ok, group} = SeatyReservation.Reservations.save_group(event, nil, ids, review.snapshot)
 
       result = Allocations.allocate_event(event.id)
 
@@ -93,7 +93,7 @@ defmodule SeatyReservation.AllocationsTest do
       assert Enum.sort(seats_list) == [25, 25]
 
       # Both should have group 1
-      assert Enum.all?(result.unallocated, &(&1.group == 1))
+      assert Enum.all?(result.unallocated, &(&1.group == group.number))
 
       # Check that the codes match the original reservations
       codes = Enum.map(result.unallocated, & &1.code)
@@ -165,6 +165,16 @@ defmodule SeatyReservation.AllocationsTest do
       third_group = Enum.at(groups, 2)
       assert length(third_group) == 2
       assert Enum.all?(third_group, &(&1 == "R004"))
+    end
+
+    test "equal-priority bookings do not split a seating group" do
+      reservations = [
+        %{prio: 994, code: "A", group: 1, seats: 1},
+        %{prio: 994, code: "B", group: nil, seats: 1},
+        %{prio: 994, code: "C", group: 1, seats: 1}
+      ]
+
+      assert Allocations.group_reservations_by_priority(reservations) == [["A", "C"], ["B"]]
     end
 
     test "validate_options/2 rejects even-sized reservations starting on even seats (1-indexed)" do
@@ -261,7 +271,6 @@ defmodule SeatyReservation.AllocationsTest do
         SeatyReservation.ReservationsFixtures.reservation_fixture(%{
           "event_id" => event.id,
           "seats" => 2,
-          "group" => 1,
           "code" => "R001",
           "prio" => 100
         })
@@ -433,7 +442,6 @@ defmodule SeatyReservation.AllocationsTest do
         SeatyReservation.ReservationsFixtures.reservation_fixture(%{
           "event_id" => event.id,
           "seats" => 4,
-          "group" => 1,
           "code" => "R001",
           "prio" => 100
         })

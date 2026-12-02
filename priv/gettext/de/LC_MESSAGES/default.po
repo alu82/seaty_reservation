@@ -11,114 +11,392 @@ msgstr ""
 "Language: de\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/seaty_reservation_web/components/core_components.ex:474
-#, elixir-autogen, elixir-format
-msgid "Actions"
-msgstr ""
-
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:6
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:24
 #: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:8
 #, elixir-autogen, elixir-format
 msgid "Anzahl der Plätze"
-msgstr ""
+msgstr "Anzahl der Plätze"
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:5
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:10
 #: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:6
 #, elixir-autogen, elixir-format
 msgid "Aufführung"
-msgstr ""
+msgstr "Aufführung"
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:2
-#, elixir-autogen, elixir-format
-msgid "Details zur Reservierung "
-msgstr ""
-
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:8
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:33
 #: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:10
 #, elixir-autogen, elixir-format
 msgid "E-Mail"
-msgstr ""
+msgstr "E-Mail"
 
 #: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:3
 #, elixir-autogen, elixir-format
 msgid "Ein Fehler ist aufgetreten. Bitte überprüfen Sie Ihre Eingabe und versuchen Sie es erneut."
-msgstr ""
+msgstr "Ein Fehler ist aufgetreten. Bitte überprüfen Sie Ihre Eingabe und versuchen Sie es erneut."
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:9
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:38
 #: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:11
 #, elixir-autogen, elixir-format
 msgid "Ihre Nachricht an uns"
-msgstr ""
+msgstr "Ihre Nachricht an uns"
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:7
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:32
 #: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:9
 #, elixir-autogen, elixir-format
 msgid "Name"
-msgstr ""
+msgstr "Name"
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/new.html.heex:2
-#, elixir-autogen, elixir-format
-msgid "Neue Reservierung anlegen."
-msgstr ""
-
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:15
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:83
 #, elixir-autogen, elixir-format
 msgid "Reservieren"
-msgstr ""
+msgstr "Reservieren"
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:12
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:14
 #, elixir-autogen, elixir-format
 msgid "Reservierung angelegt am"
-msgstr ""
+msgstr "Reservierung angelegt am"
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:36
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:68
 #, elixir-autogen, elixir-format
 msgid "Reservierung erfolgreich angelegt."
-msgstr ""
+msgstr "Reservierung erfolgreich angelegt."
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:56
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:99
 #, elixir-autogen, elixir-format
 msgid "Reservierung nicht vorhanden oder kein Zugriff."
-msgstr ""
+msgstr "Reservierung nicht vorhanden oder kein Zugriff."
 
 #: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:7
 #, elixir-autogen, elixir-format
 msgid "Reservierungsnummer"
-msgstr ""
+msgstr "Reservierungsnummer"
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/new.html.heex:3
-#, elixir-autogen, elixir-format
-msgid "Verwenden Sie dieses Formular, um Karten für unsere Aufführungen zu reservieren."
-msgstr ""
-
-#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:44
-#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:96
-#, elixir-autogen, elixir-format
-msgid "Zu wenig verfügbare Plätze. Bitte wählen Sie eine andere Aufführung."
-msgstr "Zu wenig verfügbare Plätze. Bitte wählen Sie eine andere Aufführung oder schreiben Sie uns eine Mail an kartenreservierung@suedtiroler-volksbuehne.de für einen Wartelistenplatz."
-
-#: lib/seaty_reservation_web/components/core_components.ex:76
-#: lib/seaty_reservation_web/components/core_components.ex:128
+#: lib/seaty_reservation_web/components/core_components.ex:77
+#: lib/seaty_reservation_web/components/core_components.ex:78
 #, elixir-autogen, elixir-format
 msgid "close"
-msgstr ""
+msgstr "Schließen"
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:9
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:40
 #, elixir-autogen, elixir-format
 msgid "z.B. die Reservierungsnummer von Freundinnen oder Freunden neben denen Sie sitzen möchten."
-msgstr ""
+msgstr "z.B. die Reservierungsnummer von Freundinnen oder Freunden neben denen Sie sitzen möchten."
 
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:21
-#, elixir-autogen, elixir-format
-msgid "Einlass ist 90 Minuten vor Spielbeginn. Reservierte Karten müssen spätestens 30 Minuten vor Vorstellungsbeginn mit der oben genannten Reservierungsnummer abgeholt werden. Ansonsten verfällt die Reservierung und die Karten werden an der Abendkasse vergeben. Ausfälle bitte so früh wie möglich - nicht erst an der Abendkasse - mitteilen, damit die Karten für den Verkauf freigegeben werden können."
-msgstr ""
-
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:25
-#, elixir-autogen, elixir-format
-msgid "Sollten noch mehr Karten benötigt werden, bitte getrennt buchen mit Angabe der Reservierungsnummer. Wir versuchen diese Plätze dann angrenzend zu vergeben - können dies aber nicht garantieren."
-msgstr ""
-
-#: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:16
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:20
 #, elixir-autogen, elixir-format
 msgid "Wir haben Ihnen eine Bestätigung an die angegebene E-Mail Adresse geschickt. Sollten Sie diese nicht erhalten haben, wenden Sie sich bitte an %{contact}. Die Details zu Ihrer Reservierung können Sie auch jederzeit unter diesem Link aufrufen."
-msgstr ""
+msgstr "Wir haben Ihnen eine Bestätigung an die angegebene E-Mail Adresse geschickt. Sollten Sie diese nicht erhalten haben, wenden Sie sich bitte an %{contact}. Die Details zu Ihrer Reservierung können Sie auch jederzeit unter diesem Link aufrufen."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:12
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:53
+#, elixir-autogen, elixir-format
+msgid "Bitte auswählen"
+msgstr "Bitte auswählen"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_mail.ex:40
+#, elixir-autogen
+msgid "Waiting list entry confirmed"
+msgstr "Wartelisteneintrag bestätigt"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:52
+#, elixir-autogen
+msgid "How flexible are you if tickets become available?"
+msgstr "Wie spontan sind Sie, falls Karten frei werden?"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:55
+#, elixir-autogen
+msgid "Very flexible (I can still accept a reservation on the day of the performance)"
+msgstr "Sehr spontan (Reservierung am Tag der Aufführung noch machbar für mich)"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:56
+#, elixir-autogen
+msgid "Flexible (reservation by the day before the performance)"
+msgstr "Spontan (Reservierung bis spätestens am Tag vor der Aufführung)"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:57
+#, elixir-autogen
+msgid "Somewhat flexible (reservation at least two days before the performance)"
+msgstr "Etwas spontan (Reservierung bis spätestens zwei Tage vor der Aufführung)"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:58
+#, elixir-autogen
+msgid "Some notice needed (reservation at least three days before the performance)"
+msgstr "Mit etwas Vorlauf (Reservierung bis spätestens drei Tage vor der Aufführung)"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:59
+#, elixir-autogen
+msgid "More notice needed (reservation at least one week before the performance)"
+msgstr "Mit mehr Vorlauf (Reservierung bis spätestens eine Woche vor der Aufführung)"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:84
+#, elixir-autogen
+msgid "Join waiting list"
+msgstr "Auf die Warteliste setzen"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:53
+#, elixir-autogen
+msgid "You are on the waiting list. Check your email for details."
+msgstr "Sie stehen auf der Warteliste. Weitere Informationen erhalten Sie per E-Mail."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:54
+#, elixir-autogen
+msgid "Your entry was saved, but email delivery failed. Please contact the box office."
+msgstr "Ihr Eintrag wurde gespeichert. Die E-Mail konnte nicht zugestellt werden. Bitte kontaktieren Sie die Kartenreservierung."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:56
+#, elixir-autogen
+msgid "Seats are available. Please reserve directly."
+msgstr "Es sind Plätze frei. Bitte reservieren Sie direkt."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:57
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:71
+#, elixir-autogen
+msgid "The performance or your chosen waiting period has closed."
+msgstr "Die Aufführung oder Ihre gewählte Wartefrist ist bereits abgelaufen."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:58
+#, elixir-autogen
+msgid "Check your email and party size. Your party must fit within the performance capacity."
+msgstr "Bitte prüfen Sie Ihre E-Mail-Adresse und die Anzahl der Plätze. Die Gruppe muss in die Aufführung passen."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:78
+#, elixir-autogen
+msgid "Too few seats. You can join the waiting list for your whole party."
+msgstr "Zu wenige freie Plätze. Sie können Ihre gesamte Gruppe auf die Warteliste setzen."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_mail.ex:17
+#, elixir-autogen
+msgid "Dear %{name},"
+msgstr "Sehr geehrte/r %{name},"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_mail.ex:18
+#, elixir-autogen
+msgid "You are on our waiting list for %{count} seat for the performance on %{date} at %{time}."
+msgid_plural "You are on our waiting list for %{count} seats for the performance on %{date} at %{time}."
+msgstr[0] "Sie stehen mit %{count} Platz für die Vorstellung am %{date} um %{time} Uhr auf unserer Warteliste."
+msgstr[1] "Sie stehen mit %{count} Plätzen für die Vorstellung am %{date} um %{time} Uhr auf unserer Warteliste."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_mail.ex:25
+#, elixir-autogen
+msgid "If we can allocate seats to you by %{date}, you will automatically receive a reservation confirmation."
+msgstr "Sollten Ihnen bis zum %{date} Plätze zugeteilt werden können, erhalten Sie automatisch eine Reservierungsbestätigung."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_mail.ex:29
+#, elixir-autogen
+msgid "If you no longer need the seats, please send a short message to %{contact}."
+msgstr "Sollten Sie die Plätze nicht mehr benötigen, bitten wir um eine kurze Mitteilung an %{contact}."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_mail.ex:33
+#, elixir-autogen
+msgid "Kind regards,\nAlexander Ludwig on behalf of Südtiroler Volksbühne München e.V."
+msgstr "Herzlichen Gruß,\nAlexander Ludwig im Namen der Südtiroler Volksbühne München e.V."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html.ex:121
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:46
+#, elixir-autogen
+msgid "Waitlist"
+msgstr "Warteliste"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:46
+#, elixir-autogen
+msgid "Kann ich später noch zusätzliche Karten bestellen?"
+msgstr "Kann ich später noch zusätzliche Karten bestellen?"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:47
+#, elixir-autogen
+msgid "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich bei geöffneter Warteliste für die zusätzlichen Karten eintragen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
+msgstr "Wenn genügend Plätze direkt buchbar sind, können Sie zusätzliche Karten separat buchen. Sind es zu wenige, können Sie sich bei geöffneter Warteliste für die zusätzlichen Karten eintragen. Geben Sie in beiden Fällen Ihre bestehende Reservierungsnummer im Kommentarfeld an. Wir bemühen uns um angrenzende Plätze."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:56
+#, elixir-autogen
+msgid "Was wenn ich mehr Karten benötige als noch verfügbar sind?"
+msgstr "Was wenn ich mehr Karten benötige als noch verfügbar sind?"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:57
+#, elixir-autogen
+msgid "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich bei geöffneter Warteliste über das Formular für die gewünschte Anzahl eintragen."
+msgstr "Wenn für Ihre Gruppe nicht genügend Plätze direkt buchbar sind, können Sie sich bei geöffneter Warteliste über das Formular für die gewünschte Anzahl eintragen."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:61
+#, elixir-autogen
+msgid "Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehen?"
+msgstr "Wie lange gilt mein Wartelisteneintrag und wie kann ich ihn zurückziehen?"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:63
+#, elixir-autogen
+msgid "Ihr Eintrag gilt bis zu der Frist, die Sie im Formular gewählt haben. Wenn Sie die Karten nicht mehr benötigen, schreiben Sie bitte an %{contact}."
+msgstr "Ihr Eintrag gilt bis zu der Frist, die Sie im Formular gewählt haben. Wenn Sie die Karten nicht mehr benötigen, schreiben Sie bitte an %{contact}."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:69
+#, elixir-autogen
+msgid "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Etwas spontan“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
+msgstr "Angenommen, ich möchte zur Vorstellung am 22.11.2027 um 16:00 Uhr und wähle „Etwas spontan“. Dann kann das Team bis zum 20.11.2027 um 16:00 Uhr Karten für mich reservieren. Wenn ich vorher merke, dass ich doch nicht kommen kann, schreibe ich dem Team eine E-Mail."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:68
+#, elixir-autogen
+msgid "Balcony seating would also work for me."
+msgstr "Ich bin auch mit Plätzen auf der Empore einverstanden."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:75
+#, elixir-autogen
+msgid "The balcony has tables and is separate from the main seating area. The view of the stage is good, similar to the view from the back of the main hall."
+msgstr "Auf der Empore stehen Tische etwas abseits des Hauptbereichs. Die Sicht auf die Bühne ist gut, ähnlich wie von den hinteren Plätzen im Saal."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:74
+#, elixir-autogen
+msgid "What are the seats in the balcony like?"
+msgstr "Wie sind die Plätze auf der Empore?"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:55
+#, elixir-autogen
+msgid "Waiting list signup is closed for this performance."
+msgstr "Für diese Aufführung sind keine Anmeldungen zur Warteliste möglich."
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_controller.ex:75
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:30
+#, elixir-autogen
+msgid "There are not enough seats available to book for your party."
+msgstr "Für Ihre Gruppe sind derzeit nicht genügend Plätze direkt buchbar."
+
+#: lib/seaty_reservation_web/components/core_components.ex:167
+#: lib/seaty_reservation_web/components/core_components.ex:179
+#, elixir-autogen, elixir-format
+msgid "Attempting to reconnect"
+msgstr "Die Verbindung wird erneut aufgebaut."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:32
+#, elixir-autogen, elixir-format
+msgid "Bitte holen Sie Ihre reservierten Karten spätestens 30 Minuten vor Vorstellungsbeginn mit Ihrer Reservierungsnummer ab. Andernfalls verfällt die Reservierung und die Karten werden an der Abendkasse vergeben."
+msgstr "Bitte holen Sie Ihre reservierten Karten spätestens 30 Minuten vor Vorstellungsbeginn mit Ihrer Reservierungsnummer ab. Andernfalls verfällt die Reservierung und die Karten werden an der Abendkasse vergeben."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:42
+#, elixir-autogen, elixir-format
+msgid "Bitte teilen Sie Ausfälle so früh wie möglich mit - nicht erst an der Abendkasse. So können wir die Karten rechtzeitig für den Verkauf freigeben."
+msgstr "Bitte teilen Sie Ausfälle so früh wie möglich mit - nicht erst an der Abendkasse. So können wir die Karten rechtzeitig für den Verkauf freigeben."
+
+#: lib/seaty_reservation_web/components/core_components.ex:136
+#: lib/seaty_reservation_web/components/core_components.ex:137
+#, elixir-autogen, elixir-format
+msgid "Close message"
+msgstr "Meldung schließen"
+
+#: lib/seaty_reservation_web/components/core_components.ex:162
+#, elixir-autogen, elixir-format
+msgid "Connection lost"
+msgstr "Verbindung unterbrochen"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:29
+#, elixir-autogen, elixir-format
+msgid "Der Einlass beginnt 90 Minuten vor Vorstellungsbeginn."
+msgstr "Der Einlass beginnt 90 Minuten vor Vorstellungsbeginn."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:18
+#, elixir-autogen, elixir-format
+msgid "Die Bezahlung erfolgt bequem an der Abendkasse bei der Kartenabholung. Sie können sowohl bar als auch mit Karte bezahlen."
+msgstr "Die Bezahlung erfolgt bequem an der Abendkasse bei der Kartenabholung. Sie können sowohl bar als auch mit Karte bezahlen."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:37
+#, elixir-autogen, elixir-format
+msgid "Die Einteilung der Plätze (Tisch- und Sitznummer) erfolgt ein oder zwei Tage vor der Aufführung. Dabei gilt das Prinzip „Wer zuerst kommt, mahlt zuerst“ – das bedeutet, je früher Sie Ihre Reservierung vornehmen, desto bessere Plätze können wir Ihnen zuweisen. Wir bemühen uns, allen Gästen einen angenehmen Theaterbesuch zu ermöglichen und versuchen, auch auf besondere Bedürfnisse Rücksicht zu nehmen."
+msgstr "Die Einteilung der Plätze (Tisch- und Sitznummer) erfolgt ein oder zwei Tage vor der Aufführung. Dabei gilt das Prinzip „Wer zuerst kommt, mahlt zuerst“ – das bedeutet, je früher Sie Ihre Reservierung vornehmen, desto bessere Plätze können wir Ihnen zuweisen. Wir bemühen uns, allen Gästen einen angenehmen Theaterbesuch zu ermöglichen und versuchen, auch auf besondere Bedürfnisse Rücksicht zu nehmen."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:22
+#, elixir-autogen, elixir-format
+msgid "Erhalte ich eine Bestätigung?"
+msgstr "Erhalte ich eine Bestätigung?"
+
+#: lib/seaty_reservation_web/components/core_components.ex:158
+#, elixir-autogen, elixir-format
+msgid "Error"
+msgstr "Fehler"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/new.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "For questions, please email the box office."
+msgstr "Bei Fragen wenden Sie sich bitte per E-Mail an die Abendkasse."
+
+#: lib/seaty_reservation_web/components/core_components.ex:1107
+#, elixir-autogen, elixir-format
+msgid "Häufig gestellte Fragen"
+msgstr "Häufig gestellte Fragen"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:23
+#, elixir-autogen, elixir-format
+msgid "Ja, Sie erhalten eine Bestätigung mit Reservierungsnummer an Ihre E-Mail-Adresse. Sollten Sie diese nicht erhalten haben, wenden Sie sich bitte an %{contact}. Ihre Reservierungsdetails können Sie jederzeit über den Bestätigungslink einsehen."
+msgstr "Ja, Sie erhalten eine Bestätigung mit Reservierungsnummer an Ihre E-Mail-Adresse. Sollten Sie diese nicht erhalten haben, wenden Sie sich bitte an %{contact}. Ihre Reservierungsdetails können Sie jederzeit über den Bestätigungslink einsehen."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:52
+#, elixir-autogen, elixir-format
+msgid "Ja, eine Stornierung ist möglich. Bitte antworten Sie dazu auf Ihre Bestätigungs-E-Mail."
+msgstr "Ja, eine Stornierung ist möglich. Bitte antworten Sie dazu auf Ihre Bestätigungs-E-Mail."
+
+#: lib/seaty_reservation_web/components/faq_components.ex:51
+#, elixir-autogen, elixir-format
+msgid "Kann ich meine Reservierung stornieren?"
+msgstr "Kann ich meine Reservierung stornieren?"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/new.html.heex:4
+#, elixir-autogen, elixir-format
+msgid "Nutzen Sie dieses Formular, um Karten für unsere Aufführungen zu reservieren."
+msgstr "Nutzen Sie dieses Formular, um Karten für unsere Aufführungen zu reservieren."
+
+#: lib/seaty_reservation_web/components/commons.ex:6
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html.ex:123
+#, elixir-autogen, elixir-format
+msgid "Plätze verfügbar"
+msgstr "Plätze verfügbar"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:73
+#, elixir-autogen, elixir-format
+msgid "Privacy policy"
+msgstr "Datenschutzbestimmungen"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/show.html.heex:2
+#, elixir-autogen, elixir-format
+msgid "Reservation %{code}"
+msgstr "Reservierung %{code}"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/reservation_form.html.heex:79
+#, elixir-autogen, elixir-format
+msgid "Reservations are closed for this performance. Any remaining tickets are available at the box office."
+msgstr "Für diese Aufführung können keine Plätze mehr reserviert werden. Restkarten erhalten Sie an der Abendkasse."
+
+#: lib/seaty_reservation_web/components/core_components.ex:174
+#, elixir-autogen, elixir-format
+msgid "Something went wrong"
+msgstr "Ein Fehler ist aufgetreten"
+
+#: lib/seaty_reservation_web/components/core_components.ex:156
+#, elixir-autogen, elixir-format
+msgid "Success"
+msgstr "Erfolgreich"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:28
+#, elixir-autogen, elixir-format
+msgid "Wann ist Einlass?"
+msgstr "Wann ist Einlass?"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:31
+#, elixir-autogen, elixir-format
+msgid "Wann muss ich die Karten abholen?"
+msgstr "Wann muss ich die Karten abholen?"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:41
+#, elixir-autogen, elixir-format
+msgid "Was passiert wenn jemand nicht kommen kann?"
+msgstr "Was passiert wenn jemand nicht kommen kann?"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:17
+#, elixir-autogen, elixir-format
+msgid "Wie und wann bezahle ich meine Reservierung?"
+msgstr "Wie und wann bezahle ich meine Reservierung?"
+
+#: lib/seaty_reservation_web/components/faq_components.ex:36
+#, elixir-autogen, elixir-format
+msgid "Wie werden die Plätze zugeteilt?"
+msgstr "Wie werden die Plätze zugeteilt?"
+
+#: lib/seaty_reservation_web/controllers/reservation/reservation_html/new.html.heex:2
+#, elixir-autogen, elixir-format
+msgid "Make a reservation"
+msgstr "Neue Reservierung anlegen"

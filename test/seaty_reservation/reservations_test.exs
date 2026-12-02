@@ -12,7 +12,6 @@ defmodule SeatyReservation.ReservationsTest do
     @invalid_attrs %{
       code: nil,
       name: nil,
-      group: nil,
       comment: nil,
       prio: nil,
       contact: nil,
@@ -36,7 +35,6 @@ defmodule SeatyReservation.ReservationsTest do
         "event_id" => Integer.to_string(event.id),
         "name" => "some name",
         "seats" => "2",
-        "group" => "42",
         "comment" => "some comment",
         "contact" => "some contact",
         "preferred_row" => "some preferred_row"
@@ -45,7 +43,6 @@ defmodule SeatyReservation.ReservationsTest do
       assert {:ok, %Reservation{} = reservation} = Reservations.create_reservation(valid_attrs)
       assert reservation.event_id == 1
       assert reservation.name == "some name"
-      assert reservation.group == 42
       assert reservation.comment == "some comment"
       assert reservation.contact == "some contact"
       assert reservation.preferred_row == "some preferred_row"
@@ -108,7 +105,6 @@ defmodule SeatyReservation.ReservationsTest do
       update_attrs = %{
         code: "some updated code",
         name: "some updated name",
-        group: 43,
         comment: "some updated comment",
         prio: 43,
         contact: "some updated contact",
@@ -120,7 +116,6 @@ defmodule SeatyReservation.ReservationsTest do
 
       assert reservation.code == "some updated code"
       assert reservation.name == "some updated name"
-      assert reservation.group == 43
       assert reservation.comment == "some updated comment"
       assert reservation.prio == 43
       assert reservation.contact == "some updated contact"

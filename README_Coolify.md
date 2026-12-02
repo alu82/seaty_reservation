@@ -14,7 +14,7 @@ Set these runtime environment variables in Coolify:
 | `SY_SMTP_USER` | SMTP account and sender address |
 | `SY_SMTP_PASSWORD` | SMTP password |
 
-The image sets `PORT=4000`, `PHX_SERVER=true`, and `DATABASE_PATH=/data/seaty_reservation.db`. Set `SY_MAIL_SUBJECT` if a custom email subject is needed. Keep the existing `SECRET_KEY_BASE` when moving an existing installation so existing login sessions remain valid.
+The image sets `PORT=4000`, `PHX_SERVER=true`, `DATABASE_PATH=/data/seaty_reservation.db`, and `TZ=Europe/Berlin`. Waiting-list cutoffs use that local time. Set the optional `SY_MAIL_SUBJECT` to customize the subject prefix for reservation confirmations. Keep the existing `SECRET_KEY_BASE` when moving an existing installation so existing login sessions remain valid.
 
 The container runs Ecto migrations before starting the web server. To move the current SQLite database, stop the old application first, copy its database into the Coolify volume as `/data/seaty_reservation.db`, and ensure UID/GID `10001` can write it. Then deploy the new application. Do not run both installations against the same SQLite file.
 

@@ -1,45 +1,36 @@
-# Script for populating the database. You can run it as:
-#
-#     mix run priv/repo/seeds.exs
-#
-# Inside the script, you can read and write to any of your
-# repositories directly:
-#
-#     SeatyReservation.Repo.insert!(%SeatyReservation.SomeSchema{})
-#
-# We recommend using the bang functions (`insert!`, `update!`
-# and so on) as they will fail if something goes wrong.
+# Development fixtures. Re-running mix setup preserves existing sample events.
+alias SeatyReservation.{Events, Productions}
 
-alias SeatyReservation.Events
+production =
+  Enum.find(Productions.list_productions(), &(&1.name == "Development")) ||
+    case Productions.create_production(%{name: "Development"}) do
+      {:ok, production} -> production
+      {:error, changeset} -> raise Ecto.InvalidChangesetError, changeset: changeset
+    end
 
-# Create default events
-IO.puts("Creating default events...")
+existing_codes =
+  Events.list_events()
+  |> Enum.filter(&(&1.production_id == production.id))
+  |> Enum.map(& &1.code)
 
-# Event dates and times
-event_dates = [
-  {~N[2025-11-21 20:00:00], "21.11.2025 um 20:00 Uhr"},
-  {~N[2025-11-22 20:00:00], "22.11.2025 um 20:00 Uhr"},
-  {~N[2025-11-23 16:00:00], "23.11.2025 um 16:00 Uhr"},
-  {~N[2025-11-26 20:00:00], "26.11.2025 um 20:00 Uhr"},
-  {~N[2025-11-27 20:00:00], "27.11.2025 um 20:00 Uhr"},
-  {~N[2025-11-28 20:00:00], "28.11.2025 um 20:00 Uhr"}
-]
+for day <- 1..6 do
+  code = "DEV#{day}"
 
-# Create events in a loop
-Enum.map(event_dates, fn {datetime, description} ->
-  case Events.create_event(%{
-         datetime: datetime,
-         total_seats: 191,
-         active: true
-       }) do
-    {:ok, event} ->
-      IO.puts("✓ Created event: #{description}")
-      event
+  unless code in existing_codes do
+    datetime =
+      Date.utc_today()
+      |> Date.add(day)
+      |> NaiveDateTime.new!(~T[20:00:00])
 
-    {:error, changeset} ->
-      IO.puts("✗ Failed to create event #{description}: #{inspect(changeset.errors)}")
-      nil
+    case Events.create_event(%{
+           datetime: datetime,
+           total_seats: 191,
+           active: true,
+           production_id: production.id,
+           code: code
+         }) do
+      {:ok, _event} -> IO.puts("Created development event #{code}")
+      {:error, changeset} -> raise Ecto.InvalidChangesetError, changeset: changeset
+    end
   end
-end)
-
-IO.puts("Seeding completed!")
+end

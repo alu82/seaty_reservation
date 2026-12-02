@@ -1,7 +1,9 @@
 defmodule SeatyReservationWeb.ProductionControllerTest do
   use SeatyReservationWeb.ConnCase
 
+  import SeatyReservation.EventsFixtures
   import SeatyReservation.ProductionsFixtures
+  import SeatyReservation.ReservationsFixtures
 
   @create_attrs %{name: "Test Production"}
   @update_attrs %{name: "Updated Production"}
@@ -14,7 +16,42 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> get(~p"/productions")
 
-      assert html_response(conn, 200) =~ "Listing Productions"
+      document = conn |> html_response(200) |> Floki.parse_document!()
+      assert [heading] = Floki.find(document, "main header h1")
+      assert heading |> Floki.text() |> String.trim() == "Productions"
+      assert [_] = Floki.find(document, "html[lang=en] body > nav + header.bg-primary + main")
+      assert [_] = Floki.find(document, "body > header a[href='/'] img[src='/images/logo.svg']")
+
+      assert Floki.find(document, "body > nav > ul > li > a") |> Floki.attribute("href") ==
+               ["/productions", "/events", "/reservations", "/users/settings", "/users/log_out"]
+    end
+
+    test "shows event counts and offers scoped events and authorized actions", %{conn: conn} do
+      production = production_fixture()
+      {:ok, empty} = SeatyReservation.Productions.create_production(%{name: "No performances"})
+      event_fixture(%{production_id: production.id})
+      event_fixture(%{production_id: production.id})
+      event_fixture()
+      path = ~p"/productions/#{production}"
+      events_path = ~p"/events?production_id=#{production}"
+
+      for {staff, editable} <- [{reader_conn(conn), false}, {editor_conn(conn), true}] do
+        document = staff |> get(~p"/productions") |> html_response(200) |> Floki.parse_document!()
+        assert [entity] = Floki.find(document, "#productions a.text-interactive[href='#{path}']")
+        assert String.trim(Floki.text(entity)) == production.name
+        assert [row] = Floki.find(document, "#productions tr:has(a[href='#{path}'])")
+        assert Floki.text(Floki.find(row, "td.tabular-nums")) |> String.trim() == "2"
+        assert [_] = Floki.find(row, "[role=menu] a[href='#{events_path}']")
+        assert [empty_row] = Floki.find(document, "#productions tr:has(a[href='/productions/#{empty.id}'])")
+        assert Floki.text(Floki.find(empty_row, "td.tabular-nums")) |> String.trim() == "0"
+
+        assert Floki.find(document, "main header a[href='/productions/new'].bg-primary button") == []
+        assert (Floki.find(document, "main header a[href='/productions/new'].bg-primary") != []) == editable
+        assert (Floki.find(row, "[role=menu] a[href='#{path}/edit']") != []) == editable
+
+        assert [_] = Floki.find(row, "button[popovertarget='production-#{production.id}-actions'] .hero-ellipsis-horizontal")
+        assert Floki.find(row, "td:last-child > div > a, button[data-method=delete]") == []
+      end
     end
   end
 
@@ -25,7 +62,56 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> get(~p"/productions/new")
 
-      assert html_response(conn, 200) =~ "New Production"
+      assert html_response(conn, 200) =~ "New production"
+    end
+  end
+
+  describe "show production" do
+    setup [:create_production]
+
+    test "summarizes events with the production's total reserved seats", %{conn: conn, production: production} do
+      first = event_fixture(%{production_id: production.id, code: "FIRST"})
+      second = event_fixture(%{production_id: production.id, code: "SECOND"})
+      reservation_fixture(%{"event_id" => first.id, "seats" => "2"})
+      reservation_fixture(%{"event_id" => first.id, "seats" => "3"})
+      reservation_fixture(%{"event_id" => second.id, "seats" => "4"})
+      reservation_fixture(%{"seats" => "7"})
+
+      page = conn |> reader_conn() |> get(~p"/productions/#{production}") |> html_response(200)
+      document = Floki.parse_document!(page)
+
+      assert [events] = Floki.find(document, "section[aria-labelledby='production-events-heading']")
+      assert Floki.text(Floki.find(events, "dt")) == "Total reserved seats"
+      assert Floki.text(Floki.find(events, "dd")) == "9"
+      assert Floki.find(events, "table") == []
+    end
+
+    test "links to the CSV export across all productions", %{conn: conn, production: production} do
+      event = event_fixture(%{production_id: production.id})
+      reservation_fixture(%{"event_id" => event.id, "name" => "This production guest"})
+      reservation_fixture(%{"name" => "Other production guest"})
+      reader = reader_conn(conn)
+
+      page = reader |> get(~p"/productions/#{production}") |> html_response(200)
+      document = Floki.parse_document!(page)
+      assert [section] =
+               Floki.find(document, "section[aria-labelledby='production-events-heading'] + section")
+
+      assert Floki.find(section, "#production-reservations-heading") |> Floki.text() |> String.trim() ==
+               "Reservations"
+      assert [link] = Floki.find(section, "a[href='/reservations_csv']")
+      assert Floki.find(document, "a[href='/reservations_csv']") == [link]
+      assert String.trim(Floki.text(link)) == "Export all reservations"
+      assert [path] = Floki.attribute(link, "href")
+
+      download = get(reader, path)
+      assert [content_type] = get_resp_header(download, "content-type")
+      assert content_type =~ "text/csv"
+      assert get_resp_header(download, "content-disposition") == [~s(attachment; filename="reservations.csv")]
+
+      csv = response(download, 200)
+      assert csv =~ "This production guest"
+      assert csv =~ "Other production guest"
     end
   end
 
@@ -40,7 +126,10 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
       assert redirected_to(conn) == ~p"/productions/#{id}"
 
       conn = get(conn, ~p"/productions/#{id}")
-      assert html_response(conn, 200) =~ "Production #{id}"
+      page = html_response(conn, 200)
+      assert page =~ "Production #{id}"
+      document = Floki.parse_document!(page)
+      assert Floki.text(Floki.find(document, "section[aria-labelledby='production-events-heading'] dd")) == "0"
     end
 
     test "renders errors when data is invalid", %{conn: conn} do
@@ -49,7 +138,7 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> post(~p"/productions", production: @invalid_attrs)
 
-      assert html_response(conn, 200) =~ "New Production"
+      assert html_response(conn, 200) =~ "New production"
     end
   end
 
@@ -62,7 +151,16 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> get(~p"/productions/#{production}/edit")
 
-      assert html_response(conn, 200) =~ "Edit Production"
+      page = html_response(conn, 200)
+      assert page =~ "Edit production"
+      document = Floki.parse_document!(page)
+      path = ~p"/productions/#{production}"
+      assert [delete] = Floki.find(document, "details button[data-method=delete][data-to='#{path}']")
+      assert Floki.attribute(delete, "type") == ["button"]
+      assert Floki.attribute(delete, "data-confirm") ==
+               ["Delete this production and all its events and reservations? This cannot be undone."]
+      assert [token] = Floki.attribute(delete, "data-csrf")
+      refute token == ""
     end
   end
 
@@ -87,7 +185,7 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
         |> editor_conn()
         |> put(~p"/productions/#{production}", production: @invalid_attrs)
 
-      assert html_response(conn, 200) =~ "Edit Production"
+      assert html_response(conn, 200) =~ "Edit production"
     end
   end
 

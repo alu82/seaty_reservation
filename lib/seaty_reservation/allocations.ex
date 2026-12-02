@@ -11,7 +11,14 @@ defmodule SeatyReservation.Allocations do
   alias SeatyReservation.Allocations.Allocation
   alias SeatyReservation.Room
 
+  import Bitwise, only: [band: 2, bsl: 2]
+  require Logger
+
   @default_distance_range 8
+  @default_search_budget 10_000
+  @search_budgets [@default_search_budget, 25_000, 50_000]
+  @distance_ranges [6, @default_distance_range, 10, 12, 14, 16, 18]
+  @single_change_budget 2_500
   import Ecto.Query, warn: false
 
   @doc """
@@ -24,39 +31,112 @@ defmodule SeatyReservation.Allocations do
   def allocate_event(event_id, distance_range \\ @default_distance_range) do
     event_id_int = if is_binary(event_id), do: String.to_integer(event_id), else: event_id
     reservations = Reservations.get_reservations_by_event(event_id_int)
-    allocate_event_from_reservations(reservations, distance_range)
+    {result, _summary} =
+      allocation_run(reservations, distance_range, @default_search_budget, event_id_int)
+
+    result
   end
 
-  defp allocate_event_from_reservations(reservations, distance_range) do
-    # Filter out reservations with 0 seats
-    active_reservations =
-      reservations
-      |> Enum.filter(fn r -> r.seats > 0 end)
-      |> Enum.sort_by(fn r -> {-r.prio, r.code} end)
-
-    # Build room location: 0-indexed list of rows (see SeatyReservation.Room).
+  defp allocation_run(reservations, distance_range, search_budget, event_id) do
+    active_reservations = Enum.filter(reservations, &(&1.seats > 0))
+    code_to_group = Map.new(active_reservations, &{&1.code, &1.group})
     location = build_location()
 
-    # Group reservations: reservations with group == nil are each in their own group
-    # Other reservations are grouped by their group value
-    # Sort all reservations by priority first, then group them
-    # This ensures groups are in priority order
-    groups = group_reservations_by_priority(active_reservations)
+    groups =
+      active_reservations
+      |> group_reservations_by_priority()
+      |> Enum.reverse()
+      |> Enum.with_index()
+      |> Enum.map(fn {codes, index} ->
+        %{
+          codes: codes,
+          size: length(codes),
+          row_wishes: get_row_wishes(active_reservations, MapSet.new(codes)),
+          # Each group's weight exceeds the sum of all lower-priority weights.
+          weight: bsl(1, index)
+        }
+      end)
+      |> Enum.reverse()
 
-    # Build a map from reservation code to group for later lookup
-    code_to_group = Map.new(active_reservations, &{&1.code, &1.group})
+    {score, placements} = greedy_allocation(location, groups, distance_range, {0, []})
+    context = if event_id, do: " event_id=#{event_id}", else: ""
 
-    # Allocate groups with retry mechanism using recursion
-    {assigned, not_allocated, _final_location} =
-      allocate_groups_recursive(groups, code_to_group, active_reservations, location, 0, [], distance_range)
+    {{score, placements}, states_visited, outcome} =
+      if score == bsl(1, length(groups)) - 1 do
+        Logger.debug(
+          "Greedy allocation seated all groups#{context}" <>
+            " groups=#{length(groups)} distance_range=#{distance_range}"
+        )
 
-    # Flatten assigned list and sort by row ascending, then seat ascending
-    assigned_list =
-      assigned
-      |> List.flatten()
-      |> Enum.sort_by(fn a -> {a.row, a.seat} end)
+        {{score, placements}, 0, "complete"}
+      else
+        retry_allocation(location, groups, distance_range, {score, placements}, context, search_budget)
+      end
 
-    %{assigned: assigned_list, unallocated: not_allocated}
+    summary = %{
+      "distance_range" => distance_range,
+      "search_budget" => search_budget,
+      "states_visited" => states_visited,
+      "unallocated_groups" => length(groups) - length(placements),
+      "outcome" => outcome
+    }
+
+    {allocation_result(groups, score, placements, code_to_group), summary}
+  end
+
+  defp retry_allocation(location, groups, range, {_score, placements} = greedy, context, search_budget) do
+    group_count = length(groups)
+
+    Logger.info(
+      "Searching alternate placements after greedy allocation left groups unallocated" <>
+        "#{context} unallocated_groups=#{group_count - length(placements)}" <>
+        " distance_range=#{range} search_budget=#{search_budget}"
+    )
+
+    # Try changing one decision first, so a deep branch cannot consume the
+    # whole budget before the search revisits an earlier placement.
+    {best, remaining} =
+      search_allocations(
+        location,
+        groups,
+        range,
+        {0, []},
+        {greedy, @single_change_budget},
+        1,
+        @single_change_budget
+      )
+
+    budget = search_budget - @single_change_budget + remaining
+
+    {{_score, placements} = best, budget} =
+      if length(elem(best, 1)) == group_count do
+        {best, budget}
+      else
+        search_allocations(location, groups, range, {0, []}, {best, budget}, :unlimited, search_budget)
+      end
+
+    unallocated_count = group_count - length(placements)
+    states_visited = search_budget - budget
+
+    summary =
+      "#{context} unallocated_groups=#{unallocated_count} states_visited=#{states_visited}"
+
+    outcome =
+      cond do
+        unallocated_count == 0 ->
+          Logger.info("Allocation search seated all groups" <> summary)
+          "complete"
+
+        budget == 0 ->
+          Logger.warning("Allocation search budget exhausted" <> summary)
+          "budget_reached"
+
+        true ->
+          Logger.info("Allocation search finished with groups unallocated" <> summary)
+          "search_ended"
+      end
+
+    {best, states_visited, outcome}
   end
 
   @doc """
@@ -66,114 +146,164 @@ defmodule SeatyReservation.Allocations do
   Groups are ordered by priority (highest first).
   """
   def group_reservations_by_priority(reservations) do
-    # Sort all reservations by priority (higher priority first)
-    sorted = Enum.sort_by(reservations, fn r -> {-r.prio, r.code} end)
-
-    # Group them, with nil groups being individual
-    # Use a manual grouping to preserve priority order
-    Enum.reduce(sorted, {[], nil, []}, fn res, {groups_acc, current_group, current_group_seats} ->
-      if res.group == nil || res.group != current_group do
-        # Start new group
-        new_groups =
-          if current_group_seats != [], do: groups_acc ++ [current_group_seats], else: groups_acc
-
-        new_current_group_seats = [res]
-        {new_groups, res.group, new_current_group_seats}
-      else
-        # Add to current group
-        {groups_acc, current_group, current_group_seats ++ [res]}
-      end
+    reservations
+    |> Enum.sort_by(fn r -> {-r.prio, r.code} end)
+    |> Enum.group_by(fn
+      %{group: nil, code: code} -> {:reservation, code}
+      %{group: group} -> {:group, group}
     end)
-    |> then(fn {groups_acc, _current_group, current_group_seats} ->
-      # Add the last accumulated group
-      if current_group_seats != [], do: groups_acc ++ [current_group_seats], else: groups_acc
-    end)
+    |> Map.values()
+    |> Enum.sort_by(fn [first | _] -> {-first.prio, first.code} end)
     |> Enum.map(fn res_list ->
       # Convert reservation list to seat list (duplicate codes by seat count)
       Enum.flat_map(res_list, &List.duplicate(&1.code, &1.seats))
     end)
   end
 
-  defp allocate_groups_recursive(
-         groups,
-         code_to_group,
-         reservations,
-         location,
-         idx,
-         assigned_indices,
-         distance_range
-       ) do
-    if idx >= length(groups) do
-      # Build not_allocated list from groups that weren't assigned
-      not_allocated =
-        groups
-        |> Enum.with_index()
-        |> Enum.filter(fn {_group, i} -> !Enum.member?(assigned_indices, i) end)
-        |> Enum.flat_map(fn {group_seats, _i} ->
-          group_seats
-          |> Enum.chunk_by(& &1)
-          |> Enum.map(fn codes ->
-            code = hd(codes)
-            %{code: code, group: code_to_group[code], seats: length(codes)}
-          end)
-        end)
+  defp greedy_allocation(location, pending, distance_range, {score, placements} = result) do
+    case next_group(location, free_runs(location), pending, distance_range, :first_per_row) do
+      nil ->
+        result
 
-      {[], not_allocated, location}
-    else
-      group_seats = Enum.at(groups, idx)
-
-      if Enum.member?(assigned_indices, idx) do
-        # Already assigned, move to next
-        allocate_groups_recursive(
-          groups,
-          code_to_group,
-          reservations,
-          location,
-          idx + 1,
-          assigned_indices,
-          distance_range
+      {group, [option | _]} ->
+        greedy_allocation(
+          place_group(location, group, option),
+          List.delete(pending, group),
+          distance_range,
+          {score + group.weight, [{group, option} | placements]}
         )
-      else
-        row_wishes = get_row_wishes(reservations, MapSet.new(group_seats))
+    end
+  end
 
-        case allocate_group(location, group_seats, row_wishes, distance_range) do
-          {true, new_loc, placed_seats} ->
-            # Extract allocation info from placed seats
-            alloc_info =
-              placed_seats
-              |> Enum.map(fn {row, seat, code} ->
-                %{row: row + 1, seat: seat + 1, code: code, group: code_to_group[code]}
-              end)
+  defp search_allocations(_location, _pending, _range, _candidate, {_, 0} = search, _changes, _state_limit),
+    do: search
 
-            # Allocate and restart from beginning
-            {a, na, l} =
-              allocate_groups_recursive(
-                groups,
-                code_to_group,
-                reservations,
-                new_loc,
-                # Restart from beginning
-                0,
-                [idx | assigned_indices],
-                distance_range
-              )
+  defp search_allocations(
+         location,
+         pending,
+         range,
+         {score, placements} = candidate,
+         {{best_score, _} = best, budget},
+         changes,
+         state_limit
+       ) do
+    best = if score > best_score, do: candidate, else: best
+    runs = free_runs(location)
 
-            {[alloc_info | a], na, l}
+    # A contiguous run can only shrink as more groups are placed.
+    pending = Enum.filter(pending, &fits_in_free_run?(&1, runs))
+    upper_score = Enum.reduce(pending, score, &(&1.weight + &2))
 
-          {false, _new_loc, _} ->
-            # Cannot allocate this group yet, try next
-            allocate_groups_recursive(
-              groups,
-              code_to_group,
-              reservations,
+    search = {best, budget - 1}
+
+    if upper_score <= elem(best, 0) do
+      search
+    else
+      case next_search_group(location, runs, pending, range, changes) do
+        nil ->
+          search
+
+        {group, options} ->
+          remaining = List.delete(pending, group)
+
+          search =
+            options
+            |> Enum.with_index(1)
+            |> Enum.reduce_while(search, fn {option, index}, {{best_score, _}, budget} = search ->
+              if budget == 0 or best_score >= upper_score do
+                {:halt, search}
+              else
+                if index > 1 do
+                  {row, start, _last, distance} = option
+
+                  Logger.debug(
+                    "Trying alternate allocation placement option=#{index} group_size=#{group.size}" <>
+                      " reservation_codes=#{inspect(Enum.uniq(group.codes))}" <>
+                      " row=#{row + 1} start_seat=#{start + 1} distance=#{distance}" <>
+                      " states_visited=#{state_limit - budget}"
+                  )
+                end
+
+                assignment = {score + group.weight, [{group, option} | placements]}
+                {:cont,
+                 search_allocations(
+                   place_group(location, group, option),
+                   remaining,
+                   range,
+                   assignment,
+                   search,
+                   if(index == 1, do: changes, else: use_change(changes)),
+                   state_limit
+                 )}
+              end
+            end)
+
+          # Leaving this group out can make room for a higher-priority group
+          # that currently has no legal placement.
+          {{best_score, _}, _} = search
+
+          if changes != 0 and upper_score - group.weight > best_score do
+            search_allocations(
               location,
-              idx + 1,
-              assigned_indices,
-              distance_range
+              remaining,
+              range,
+              candidate,
+              search,
+              use_change(changes),
+              state_limit
             )
-        end
+          else
+            search
+          end
       end
     end
+  end
+
+  defp use_change(:unlimited), do: :unlimited
+  defp use_change(changes), do: changes - 1
+
+  defp next_search_group(location, runs, pending, range, :unlimited) do
+    next_group(location, runs, pending, range, :all)
+  end
+
+  defp next_search_group(location, runs, pending, range, changes) do
+    case next_group(location, runs, pending, range, :first_per_row) do
+      {group, [first | _]} when changes > 0 ->
+        {^group, options} = next_group(location, runs, [group], range, :all)
+        {group, [first | List.delete(options, first)]}
+
+      {group, [first | _]} ->
+        {group, [first]}
+
+      nil ->
+        nil
+    end
+  end
+
+  defp allocation_result(groups, score, placements, code_to_group) do
+    assigned =
+      placements
+      |> Enum.flat_map(fn {group, {row, start, _last, _distance}} ->
+        group.codes
+        |> Enum.with_index(start)
+        |> Enum.map(fn {code, seat} ->
+          %{row: row + 1, seat: seat + 1, code: code, group: code_to_group[code]}
+        end)
+      end)
+      |> Enum.sort_by(&{&1.row, &1.seat})
+
+    unallocated =
+      groups
+      |> Enum.reject(&(band(score, &1.weight) != 0))
+      |> Enum.flat_map(fn group ->
+        group.codes
+        |> Enum.chunk_by(& &1)
+        |> Enum.map(fn [code | _] = codes ->
+          %{code: code, group: code_to_group[code], seats: length(codes)}
+        end)
+      end)
+
+    %{assigned: assigned, unallocated: unallocated}
   end
 
   def build_location do
@@ -201,73 +331,65 @@ defmodule SeatyReservation.Allocations do
     |> Enum.uniq()
   end
 
-  defp allocate_group(location, group_seats, row_wishes, distance_range) do
-    number_of_seats = length(group_seats)
-    options = find_all_options(location, number_of_seats)
-    filtered_options = find_options(options, row_wishes, distance_range)
-    valid_options = validate_options(location, filtered_options)
+  defp free_runs(location) do
+    location
+    |> Enum.with_index()
+    |> Enum.map(fn {row, row_nr} ->
+      runs =
+        row
+        |> Enum.with_index()
+        |> Enum.chunk_by(fn {seat, _index} -> is_nil(seat) end)
+        |> Enum.flat_map(fn
+          [{nil, start} | _] = run -> [{start, length(run)}]
+          _occupied -> []
+        end)
 
-    case valid_options do
-      [] ->
-        {false, location, []}
-
-      _ ->
-        sorted_options = Enum.sort_by(valid_options, &elem(&1, 3))
-        best_option = hd(sorted_options)
-        {row_nr, seat_nr, last_nr, _distance} = best_option
-
-        # Place each seat in the group
-        placed_seats =
-          Enum.map(seat_nr..last_nr, fn seat_offset ->
-            {row_nr, seat_offset, Enum.at(group_seats, seat_offset - seat_nr)}
-          end)
-
-        # Update location
-        new_location =
-          Enum.reduce(seat_nr..last_nr, location, fn seat_offset, loc ->
-            new_row =
-              loc
-              |> Enum.at(row_nr)
-              |> List.replace_at(seat_offset, Enum.at(group_seats, seat_offset - seat_nr))
-
-            List.replace_at(loc, row_nr, new_row)
-          end)
-
-        {true, new_location, placed_seats}
-    end
-  end
-
-  defp find_all_options(location, number_of_seats) do
-    Enum.with_index(location)
-    |> Enum.flat_map(fn {row, row_nr} ->
-      # Find first valid option in this row and stop (matching Python break)
-      case find_first_option_in_row(row, row_nr, number_of_seats) do
-        nil -> []
-        option -> [option]
-      end
+      {row_nr, runs}
     end)
   end
 
-  defp find_first_option_in_row(row, row_nr, number_of_seats) do
-    Enum.reduce_while(Enum.with_index(row), nil, fn {_seat, seat_nr}, acc ->
-      if acc != nil do
-        {:halt, acc}
-      else
-        last_nr = seat_nr + number_of_seats - 1
+  defp fits_in_free_run?(group, runs) do
+    Enum.any?(runs, fn {row, row_runs} ->
+      (group.row_wishes == [] or row + 1 in group.row_wishes) and
+        Enum.any?(row_runs, fn {_start, size} -> size >= group.size end)
+    end)
+  end
 
-        if last_nr < length(row) do
-          window = Enum.slice(row, seat_nr..last_nr)
+  defp next_group(location, runs, pending, distance_range, mode) do
+    Enum.find_value(pending, fn group ->
+      options =
+        runs
+        |> Enum.flat_map(fn {row, row_runs} ->
+          row_runs
+          |> candidate_starts(group.size, mode)
+          |> Enum.map(fn start ->
+            last = start + group.size - 1
+            {row, start, last, get_distance(row, last)}
+          end)
+        end)
+        |> find_options(group.row_wishes, distance_range)
+        |> then(&validate_options(location, &1))
+        |> Enum.sort_by(fn {row, start, _last, distance} -> {distance, row, start} end)
 
-          if Enum.all?(window, &(&1 == nil)) do
-            distance = get_distance(row_nr, last_nr)
-            {:halt, {row_nr, seat_nr, last_nr, distance}}
-          else
-            {:cont, nil}
-          end
-        else
-          {:cont, nil}
-        end
-      end
+      if options != [], do: {group, options}
+    end)
+  end
+
+  defp candidate_starts(runs, size, :first_per_row) do
+    case Enum.find(runs, fn {_start, length} -> length >= size end) do
+      nil -> []
+      {start, _length} -> [start]
+    end
+  end
+
+  defp candidate_starts(runs, size, :all) do
+    for {start, length} <- runs, length >= size, seat <- start..(start + length - size), do: seat
+  end
+
+  defp place_group(location, group, {row, start, _last, _distance}) do
+    List.update_at(location, row, fn seats ->
+      {before, rest} = Enum.split(seats, start)
+      before ++ group.codes ++ Enum.drop(rest, group.size)
     end)
   end
 
@@ -323,7 +445,10 @@ defmodule SeatyReservation.Allocations do
   Creates an allocation for the given reservations.
   """
   def create_allocation(reservations) when is_list(reservations) do
-    allocate_event_from_reservations(reservations, @default_distance_range)
+    {result, _summary} =
+      allocation_run(reservations, @default_distance_range, @default_search_budget, nil)
+
+    result
   end
 
   def create_allocation(attrs) when is_map(attrs) do
@@ -335,10 +460,38 @@ defmodule SeatyReservation.Allocations do
   Computes the allocation and saves it to the database.
   """
   def persist_allocation(event_id, distance_range \\ @default_distance_range) do
-    event_id_int = if is_binary(event_id), do: String.to_integer(event_id), else: event_id
-    result = allocate_event(event_id_int, distance_range)
+    save_allocation(event_id, distance_range, @default_search_budget)
+  end
 
-    %Allocation{event_id: event_id_int, result: result}
+  @doc "Returns the options and defaults for the staff allocation form."
+  def search_settings do
+    %{
+      distance_ranges: @distance_ranges,
+      search_budgets: @search_budgets,
+      default_distance_range: @default_distance_range,
+      default_search_budget: @default_search_budget
+    }
+  end
+
+  @doc "Validates staff form settings before computing and saving an allocation."
+  def persist_allocation_with_settings(event_id, params) do
+    range_param = Map.get(params, "distance_range", Integer.to_string(@default_distance_range))
+    budget_param = Map.get(params, "search_budget", Integer.to_string(@default_search_budget))
+
+    with range when is_integer(range) <- Enum.find(@distance_ranges, &(to_string(&1) == range_param)),
+         budget when is_integer(budget) <- Enum.find(@search_budgets, &(to_string(&1) == budget_param)) do
+      save_allocation(event_id, range, budget)
+    else
+      nil -> {:error, :invalid_settings}
+    end
+  end
+
+  defp save_allocation(event_id, distance_range, search_budget) do
+    event_id_int = if is_binary(event_id), do: String.to_integer(event_id), else: event_id
+    reservations = Reservations.get_reservations_by_event(event_id_int)
+    {result, summary} = allocation_run(reservations, distance_range, search_budget, event_id_int)
+
+    %Allocation{event_id: event_id_int, result: Map.put(result, "search", summary)}
     |> Allocation.changeset(%{})
     |> Repo.insert()
   end

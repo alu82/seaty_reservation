@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" class="[scrollbar-gutter:stable]">
+<html lang={Gettext.get_locale(SeatyReservationWeb.Gettext)} class="[scrollbar-gutter:stable]">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -14,103 +14,24 @@
     <script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}>
     </script>
   </head>
-  <body class="bg-white antialiased">
-    <%= if @current_user do %>
-      <ul class="relative z-10 flex items-center gap-4 px-4 sm:px-6 lg:px-8 justify-end">
-        <li class="hidden md:block">
-          <.link
-            href={~p"/productions"}
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
-          >
-            Productions
-          </.link>
-        </li>
-        <li class="hidden md:block">
-          <.link
-            href={~p"/events"}
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
-          >
-            Events
-          </.link>
-        </li>
-        <li class="hidden md:block">
-          <.link
-            href={~p"/reservations"}
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
-          >
-            Reservations
-          </.link>
-        </li>
-        <li class="hidden md:block">
-          <.link
-            href={~p"/users/settings"}
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
-          >
-            Settings
-          </.link>
-        </li>
-        <li class="hidden md:block">
-          <.link
-            href={~p"/users/log_out"}
-            method="delete"
-            class="text-[0.8125rem] leading-6 text-zinc-900 font-semibold hover:text-zinc-700"
-          >
-            Logout
-          </.link>
-        </li>
-
-        <details class="md:hidden relative">
-          <summary class="cursor-pointer text-zinc-900 text-2xl list-none">
-            ☰
-          </summary>
-          <nav class="absolute right-0 mt-4 w-48 bg-white rounded-lg shadow-lg p-4">
-            <ul class="flex flex-col gap-4 text-zinc-900 text-base">
-              <li>
-                <.link
-                  href={~p"/productions"}
-                  class="hover:text-zinc-700"
-                >
-                  Productions
-                </.link>
-              </li>
-              <li>
-                <.link
-                  href={~p"/events"}
-                  class="hover:text-zinc-700"
-                >
-                  Events
-                </.link>
-              </li>
-              <li>
-                <.link
-                  href={~p"/reservations"}
-                  class="hover:text-zinc-700"
-                >
-                  Reservations
-                </.link>
-              </li>
-              <li>
-                <.link
-                  href={~p"/users/settings"}
-                  class="hover:text-zinc-700"
-                >
-                  Settings
-                </.link>
-              </li>
-              <li>
-                <.link
-                  href={~p"/users/log_out"}
-                  method="delete"
-                  class="hover:text-zinc-700"
-                >
-                  Logout
-                </.link>
-              </li>
-            </ul>
-          </nav>
-        </details>
+  <body class="bg-surface font-sans text-text antialiased">
+    <nav :if={@current_user} aria-label="Main navigation" lang="en" class="relative z-10 flex justify-end px-4 sm:px-6 lg:px-8">
+      <ul class="hidden items-center gap-4 md:flex">
+        <.navigation_links conn={@conn} link_class="inline-flex min-h-control-compact items-center text-compact [@media(pointer:coarse)]:min-h-control-touch" />
       </ul>
-    <% end %>
+      <details class="group relative md:hidden">
+        <summary
+          class={[button_classes(:tertiary, :icon), "list-none group-open:bg-selected [&::-webkit-details-marker]:hidden"]}
+          aria-label="Menu"
+          title="Menu"
+        >
+          <.icon name="hero-bars-3" class="h-5 w-5" />
+        </summary>
+        <ul class="absolute right-0 mt-1 flex w-48 flex-col rounded-lg border border-border bg-surface p-2 text-sm shadow-sm">
+          <.navigation_links conn={@conn} link_class="flex min-h-control-touch items-center rounded-md px-2 hover:bg-surface-hover" />
+        </ul>
+      </details>
+    </nav>
     <%= @inner_content %>
   </body>
 </html>

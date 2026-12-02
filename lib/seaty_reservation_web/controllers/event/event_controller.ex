@@ -6,10 +6,18 @@ defmodule SeatyReservationWeb.EventController do
   alias SeatyReservation.Reservations
   alias SeatyReservation.Productions
 
-  def index(conn, _params) do
-    events = Events.list_events()
-    reservations = Reservations.get_reservation_count()
-    render(conn, :index, events: events, reservations: reservations)
+  def index(conn, params) do
+    productions = Productions.list_productions()
+    production = Enum.find(productions, &(to_string(&1.id) == params["production_id"]))
+    events = Events.list_events(production)
+    reserved_seats = Reservations.get_reservation_count() |> Map.new()
+
+    render(conn, :index,
+      events: events,
+      reserved_seats: reserved_seats,
+      productions: productions,
+      production: production
+    )
   end
 
   def new(conn, _params) do
@@ -34,7 +42,28 @@ defmodule SeatyReservationWeb.EventController do
   def show(conn, %{"id" => id}) do
     event = Events.get_event!(id, preload: [:production])
     allocations = SeatyReservation.Allocations.list_allocations_by_event(id)
-    render(conn, :show, event: event, allocations: allocations)
+    render(conn, :show, event: event, allocations: allocations, waiting: Reservations.waiting_list(id), available: event.total_seats - Reservations.get_reservation_count(id))
+  end
+
+  def promote(conn, %{"id" => id, "entry_id" => entry_id}) do
+    {kind, message} = case Reservations.promote_waitlist(id, entry_id) do
+      {:ok, _} -> {:info, "Reservation created and confirmation sent."}
+      {:mail_failed, _} -> {:error, "Reservation created. Use the reservation page to resend the email."}
+      _ -> {:error, "This entry cannot be booked. Check its deadline and the available seats."}
+    end
+    conn |> put_flash(kind, message) |> redirect(to: ~p"/events/#{id}")
+  end
+
+  def remove_waitlist_entry(conn, %{"id" => event_id, "entry_id" => entry_id}) do
+    {kind, message} =
+      case Reservations.remove_waitlist_entry(event_id, entry_id) do
+        :ok -> {:info, "Waiting list entry removed."}
+        {:error, :unavailable} -> {:error, "Waiting list entry is no longer available."}
+      end
+
+    conn
+    |> put_flash(kind, message)
+    |> redirect(to: ~p"/events/#{event_id}")
   end
 
   def edit(conn, %{"id" => id}) do

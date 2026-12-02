@@ -6,7 +6,7 @@ defmodule SeatyReservationWeb.Router do
   alias SeatyReservation.Allocations.Allocation
   alias SeatyReservation.Events.Event
   alias SeatyReservation.Productions.Production
-  alias SeatyReservation.Reservations.Reservation
+  alias SeatyReservation.Reservations.{Reservation, ReservationGroup}
   alias SeatyReservation.Users.User
 
   pipeline :browser do
@@ -28,6 +28,15 @@ defmodule SeatyReservationWeb.Router do
     plug :require_authenticated_user
   end
 
+  pipeline :staff do
+    plug :staff_presentation
+  end
+
+  defp staff_presentation(conn, _opts) do
+    Gettext.put_locale(SeatyReservationWeb.Gettext, "en")
+    assign(conn, :admin_layout, true)
+  end
+
   scope "/", SeatyReservationWeb do
     pipe_through [:browser, :authorized]
 
@@ -45,7 +54,7 @@ defmodule SeatyReservationWeb.Router do
   end
 
   scope "/", SeatyReservationWeb do
-    pipe_through [:browser, :authenticated]
+    pipe_through [:browser, :authenticated, :staff]
 
     get "/users/settings", UserSettingsController, :edit
     put "/users/settings", UserSettingsController, :update
@@ -53,7 +62,7 @@ defmodule SeatyReservationWeb.Router do
   end
 
   scope "/", SeatyReservationWeb do
-    pipe_through [:browser, :redirect_if_user_is_authenticated]
+    pipe_through [:browser, :staff, :redirect_if_user_is_authenticated]
 
     get "/users/register", UserRegistrationController, :new
     post "/users/register", UserRegistrationController, :create
@@ -66,7 +75,7 @@ defmodule SeatyReservationWeb.Router do
   end
 
   scope "/", SeatyReservationWeb do
-    pipe_through [:browser]
+    pipe_through [:browser, :staff]
 
     delete "/users/log_out", UserSessionController, :delete
     get "/users/confirm", UserConfirmationController, :new
@@ -76,7 +85,13 @@ defmodule SeatyReservationWeb.Router do
   end
 
   scope "/", SeatyReservationWeb do
-    pipe_through [:browser, :authenticated, :authorized]
+    pipe_through [:browser, :authenticated, :authorized, :staff]
+
+    post "/events/:id/waiting-list/:entry_id/promote", EventController, :promote,
+      private: %{authorization: {:update, Reservation}}
+
+    delete "/events/:id/waiting-list/:entry_id", EventController, :remove_waitlist_entry,
+      private: %{authorization: {:delete, Reservation}}
 
     # Events
     get "/events", EventController, :index,
@@ -144,11 +159,40 @@ defmodule SeatyReservationWeb.Router do
     put "/reservations/:id", ReservationController, :update,
       private: %{authorization: {:update, Reservation}}
 
+    patch "/reservations/:id/follow_up", ReservationController, :follow_up,
+      private: %{authorization: {:update, Reservation}}
+
     patch "/reservations/:id/cancel", ReservationController, :cancel,
       private: %{authorization: {:update, Reservation}}
 
     delete "/reservations/:id", ReservationController, :delete,
       private: %{authorization: {:delete, Reservation}}
+
+    scope "/events/:event_id/reservation_groups" do
+      get "/new", ReservationGroupController, :new,
+        private: %{authorization: {:create, ReservationGroup}}
+
+      post "/review", ReservationGroupController, :review_new,
+        private: %{authorization: {:create, ReservationGroup}}
+
+      post "/", ReservationGroupController, :create,
+        private: %{authorization: {:create, ReservationGroup}}
+
+      get "/:id", ReservationGroupController, :show,
+        private: %{authorization: {:show, ReservationGroup}}
+
+      post "/:id/review", ReservationGroupController, :review_edit,
+        private: %{authorization: {:update, ReservationGroup}}
+
+      patch "/:id", ReservationGroupController, :update,
+        private: %{authorization: {:update, ReservationGroup}}
+
+      patch "/:id/priority", ReservationGroupController, :priority,
+        private: %{authorization: {:update, ReservationGroup}}
+
+      delete "/:id", ReservationGroupController, :delete,
+        private: %{authorization: {:delete, ReservationGroup}}
+    end
 
     # Allocations
     post "/events/:event_id/allocations", AllocationController, :create,

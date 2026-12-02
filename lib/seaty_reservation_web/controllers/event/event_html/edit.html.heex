@@ -1,8 +1,14 @@
-<.header>
-  Edit Event <%= @event.id %>
-  <:subtitle>Use this form to manage event records in your database.</:subtitle>
-</.header>
+<.page_header>Edit event <%= @event.id %></.page_header>
 
 <.event_form changeset={@changeset} action={~p"/events/#{@event}"} productions={@productions} />
+
+<.delete_section
+  :if={Authorization.delete?(Authorization.can(@current_user.role), Event)}
+  action={~p"/events/#{@event}"}
+  label="Delete event"
+  confirm="Delete this event and all its reservations? This cannot be undone."
+>
+  Deleting this event also deletes its reservations.
+</.delete_section>
 
 <.back navigate={~p"/events"}>Back to events</.back>

@@ -1,11 +1,11 @@
 <div class="mx-auto max-w-sm">
-  <.header class="text-center">
+  <.page_header>
     No confirmation instructions received?
     <:subtitle>We'll send a new confirmation link to your inbox</:subtitle>
-  </.header>
+  </.page_header>
 
-  <.simple_form :let={f} for={@conn.params["user"]} as={:user} action={~p"/users/confirm"}>
-    <.input field={f[:email]} type="email" placeholder="Email" required />
+  <.simple_form compact :let={f} for={@conn.params["user"]} as={:user} action={~p"/users/confirm"}>
+    <.input field={f[:email]} type="email" label="Email" autocomplete="email" required />
     <:actions>
       <.button phx-disable-with="Sending..." class="w-full">
         Resend confirmation instructions

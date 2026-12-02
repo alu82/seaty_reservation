@@ -1,26 +1,24 @@
-<.header>
-  Listing Users
+<.page_header>
+  Users
   <:actions>
-    <.link navigate={~p"/users/new"}>
-      <.button>New User</.button>
+    <.link navigate={~p"/users/new"} class={button_classes(:primary)}>
+      New user
     </.link>
   </:actions>
-</.header>
+</.page_header>
 
-<.table id="users" rows={@users} row_click={&JS.navigate(~p"/users/#{&1}")}>
-  <:col :let={user} label="Email"><%= user.email %></:col>
+<.table id="users" label="Users" rows={@users} row_click={&JS.navigate(~p"/users/#{&1}")}>
+  <:col :let={user} label="Email">
+    <.link navigate={~p"/users/#{user}"} class={link_classes(:entity)}>
+      <%= user.email %>
+    </.link>
+  </:col>
   <:col :let={user} label="Role"><%= user.role %></:col>
   <:col :let={user} label="Confirmed"><%= if user.confirmed_at, do: "Yes", else: "No" %></:col>
   <:action :let={user}>
-    <.link navigate={~p"/users/#{user}/edit"}>Edit</.link>
+    <.row_actions id={"user-#{user.id}-actions"} label={user.email}>
+      <:item href={~p"/users/#{user}/edit"} icon="hero-pencil-square" label="Edit user" />
+    </.row_actions>
   </:action>
-  <:action :let={user}>
-    <.link
-      href={~p"/users/#{user}"}
-      method="delete"
-      data-confirm="Delete this user? This cannot be undone."
-    >
-      Delete
-    </.link>
-  </:action>
+  <:empty>No users yet.</:empty>
 </.table>

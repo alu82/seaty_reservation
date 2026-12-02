@@ -2,7 +2,7 @@ defmodule SeatyReservation.Authorization do
   alias SeatyReservation.Allocations.Allocation
   alias SeatyReservation.Events.Event
   alias SeatyReservation.Productions.Production
-  alias SeatyReservation.Reservations.Reservation
+  alias SeatyReservation.Reservations.{Reservation, ReservationGroup}
   alias SeatyReservation.Users.User
 
   defstruct role: nil, show: %{}, index: %{}, create: %{}, update: %{}, delete: %{}
@@ -25,6 +25,7 @@ defmodule SeatyReservation.Authorization do
     |> create(Reservation)
     |> show(Reservation)
     |> index(Reservation)
+    |> show(ReservationGroup)
     |> show(Production)
     |> index(Production)
     |> show(Event)
@@ -36,6 +37,7 @@ defmodule SeatyReservation.Authorization do
   def can(:editor) do
     grant(:editor)
     |> all(Reservation)
+    |> all(ReservationGroup)
     |> all(Production)
     |> all(Event)
     |> all(Allocation)
@@ -44,6 +46,7 @@ defmodule SeatyReservation.Authorization do
   def can(:admin) do
     grant(:admin)
     |> all(Reservation)
+    |> all(ReservationGroup)
     |> all(Production)
     |> all(Event)
     |> all(Allocation)

@@ -15,7 +15,6 @@ defmodule SeatyReservation.ReservationsFixtures do
       |> Enum.into(%{
         "code" => "some code",
         "name" => "some name",
-        "group" => "42",
         "comment" => "some comment",
         "seats" => "2",
         "contact" => "test@example.com",

@@ -1,11 +1,11 @@
-<.simple_form :let={f} for={@changeset} action={@action}>
+<.simple_form compact :let={f} for={@changeset} action={@action}>
   <.error :if={@changeset.action}>
-    Oops, something went wrong! Please check the errors below.
+    Check the highlighted fields and try again.
   </.error>
   <.input field={f[:email]} type="text" label="Email" required />
   <.input field={f[:password]} type="password" label="Password" />
   <.input field={f[:role]} type="select" label="Role" options={["user", "reader", "editor", "admin"]} />
   <:actions>
-    <.button>Save User</.button>
+    <.button type="submit">Save user</.button>
   </:actions>
 </.simple_form>
