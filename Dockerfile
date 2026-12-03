@@ -1,4 +1,5 @@
-FROM elixir:1.20.2-otp-28 AS build
+# Elixir 1.20.5 with Erlang/OTP 28.5.0.9
+FROM docker.io/library/elixir@sha256:617cf341e71fe0b4211e225cb56e5dca2a486866cc2659dda71c51c1d73c1f4d AS build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \

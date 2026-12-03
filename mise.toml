@@ -1,6 +1,6 @@
 [tools]
-erlang = "28.5.0.3"
-elixir = "1.20.2-otp-28"
+erlang = "28.5.0.9"
+elixir = "1.20.5-otp-28"
 node = "24.21.0"
 
 # Ubuntu 26.04 is not automatically selected by mise's Erlang installer.

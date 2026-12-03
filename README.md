@@ -34,8 +34,8 @@ Runtime versions are pinned in [mise.toml](mise.toml):
 
 | Runtime | Version | Reason |
 | --- | --- | --- |
-| Erlang/OTP | 28.5.0.3 | OTP 28, matching the container builds |
-| Elixir | 1.20.2-otp-28 | Matches `Dockerfile` and `Containerfile`; satisfies `mix.exs` and the locked dependencies |
+| Erlang/OTP | 28.5.0.9 | Matches the container builders and fixes CVE-2026-124286 |
+| Elixir | 1.20.5-otp-28 | Matches `Dockerfile` and `Containerfile`; satisfies `mix.exs` and the locked dependencies |
 | Node.js | 24.21.0 | Node 24 LTS; the project has no existing Node version requirement |
 
 Assets use the standalone binaries managed by Mix: esbuild **0.17.11** and Tailwind **3.3.2**, as configured in `config/config.exs`. There is no `package.json` or npm install step. Hex packages remain pinned by `mix.lock`.
