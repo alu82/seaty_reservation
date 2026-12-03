@@ -32,11 +32,14 @@ defmodule SeatyReservationWeb.UserResetPasswordController do
   # Do not log in the user after reset password to avoid a
   # leaked token giving the user access to the account.
   def update(conn, %{"user" => user_params}) do
-    case Users.reset_user_password(conn.assigns.user, user_params) do
+    case Users.reset_user_password(conn.assigns.token, user_params) do
       {:ok, _} ->
         conn
         |> put_flash(:info, "Password reset successfully.")
         |> redirect(to: ~p"/users/log_in")
+
+      {:error, :invalid_token} ->
+        invalid_reset_link(conn)
 
       {:error, changeset} ->
         render(conn, :edit, changeset: changeset)
@@ -49,10 +52,13 @@ defmodule SeatyReservationWeb.UserResetPasswordController do
     if user = Users.get_user_by_reset_password_token(token) do
       conn |> assign(:user, user) |> assign(:token, token)
     else
-      conn
-      |> put_flash(:error, "Reset password link is invalid or it has expired.")
-      |> redirect(to: ~p"/")
-      |> halt()
+      conn |> invalid_reset_link() |> halt()
     end
+  end
+
+  defp invalid_reset_link(conn) do
+    conn
+    |> put_flash(:error, "Reset password link is invalid or it has expired.")
+    |> redirect(to: ~p"/")
   end
 end

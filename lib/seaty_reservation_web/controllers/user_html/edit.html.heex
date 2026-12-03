@@ -2,6 +2,17 @@
 
 <.user_form changeset={@changeset} action={~p"/users/#{@user}"} />
 
+<.button
+  :if={Authorization.update?(Authorization.can(@current_user.role), User)}
+  action={~p"/users/#{@user}/sessions"}
+  method={:delete}
+  variant={:secondary}
+  class="mt-4"
+  data-confirm="Sign this user out on every device?"
+>
+  Revoke all sessions
+</.button>
+
 <.delete_section
   :if={Authorization.delete?(Authorization.can(@current_user.role), User)}
   action={~p"/users/#{@user}"}

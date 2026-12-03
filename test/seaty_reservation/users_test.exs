@@ -6,6 +6,51 @@ defmodule SeatyReservation.UsersTest do
   import SeatyReservation.UsersFixtures
   alias SeatyReservation.Users.{User, UserToken}
 
+  describe "update_user/2" do
+    test "revokes all account tokens on email change and rejects stale session issuance" do
+      user = user_fixture()
+      session = Users.generate_user_session_token(user)
+      other_session = Users.generate_user_session_token(user_fixture())
+      new_email = unique_user_email()
+
+      for context <- ["confirm", "reset_password", "change:#{user.email}"] do
+        {_, token} = UserToken.build_email_token(user, context)
+        Repo.insert!(token)
+      end
+
+      assert {:ok, updated} = Users.update_user(user, %{email: new_email})
+      assert updated.email == new_email
+      refute Repo.exists?(UserToken.by_user_and_contexts_query(user, :all))
+      refute Users.get_user_by_session_token(session)
+      assert Users.get_user_by_session_token(other_session)
+      refute Users.generate_user_session_token(user)
+      assert Users.generate_user_session_token(updated)
+    end
+
+    test "leaves tokens live after unchanged input or failed validation" do
+      user = user_fixture()
+      session = Users.generate_user_session_token(user)
+
+      assert {:ok, _} = Users.update_user(user, %{email: user.email, role: user.role, password: ""})
+      assert {:error, %Ecto.Changeset{}} = Users.update_user(user, %{password: "short", role: :admin})
+      assert %{role: :user} = Users.get_user_by_session_token(session)
+    end
+
+    test "rejects a reset token previously checked before administrative recovery" do
+      user = user_fixture()
+      {token, stored_token} = UserToken.build_email_token(user, "reset_password")
+      Repo.insert!(stored_token)
+      assert Users.get_user_by_reset_password_token(token)
+
+      assert {:ok, _} = Users.update_user(user, %{password: "admin replacement password"})
+      assert {:error, :invalid_token} = Users.reset_user_password(token, %{password: "late reset password"})
+      assert {:error, %Ecto.Changeset{}} =
+               Users.update_user_password(user, valid_user_password(), %{password: "late password change"})
+
+      assert Users.get_user_by_email_and_password(user.email, "admin replacement password")
+    end
+  end
+
   describe "get_user_by_email/1" do
     test "does not return the user if the email does not exist" do
       refute Users.get_user_by_email("unknown@example.com")
@@ -240,6 +285,16 @@ defmodule SeatyReservation.UsersTest do
       assert Users.update_user_email(user, token) == :error
       assert Repo.get!(User, user.id).email == user.email
       assert Repo.get_by(UserToken, user_id: user.id)
+    end
+
+    test "rejects a token belonging to another user after email reuse", %{user: user} do
+      former_user = user_fixture()
+      {token, stored_token} =
+        UserToken.build_email_token(%{former_user | email: unique_user_email()}, "change:#{user.email}")
+
+      Repo.insert!(stored_token)
+      assert Users.update_user_email(user, token) == :error
+      assert Users.get_user!(user.id).email == user.email
     end
   end
 

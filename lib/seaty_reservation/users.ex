@@ -73,9 +73,30 @@ defmodule SeatyReservation.Users do
   end
 
   def update_user(%User{} = user, attrs) do
-    user
-    |> User.admin_changeset(attrs)
-    |> Repo.update()
+    Repo.transaction(fn ->
+      changeset = user.id |> get_user!() |> User.admin_changeset(attrs)
+
+      contexts =
+        if Enum.any?([:hashed_password, :email, :role], &Ecto.Changeset.changed?(changeset, &1)) do
+          :all
+        end
+
+      update_user_and_delete_tokens(changeset, contexts)
+    end, mode: :immediate)
+  end
+
+  defp update_user_and_delete_tokens(changeset, contexts) do
+    case Repo.update(changeset) do
+      {:ok, user} ->
+        if contexts do
+          Repo.delete_all(UserToken.by_user_and_contexts_query(user, contexts))
+        end
+
+        user
+
+      {:error, changeset} ->
+        Repo.rollback(changeset)
+    end
   end
 
   def delete_user(%User{} = user) do
@@ -160,27 +181,26 @@ defmodule SeatyReservation.Users do
   If the token matches, the user email is updated and the token is deleted.
   The confirmed_at date is also updated to the current time.
   """
-  def update_user_email(user, token) do
-    context = "change:#{user.email}"
+  def update_user_email(%User{id: id, email: current_email}, token) do
+    result =
+      Repo.transaction(fn ->
+        with %User{email: ^current_email} = current_user <- Repo.get(User, id),
+             context = "change:#{current_email}",
+             {:ok, query} <- UserToken.verify_change_email_token_query(token, context),
+             %UserToken{sent_to: email} <- Repo.one(from t in query, where: t.user_id == ^id) do
+          current_user
+          |> User.email_changeset(%{email: email})
+          |> User.confirm_changeset()
+          |> update_user_and_delete_tokens([context])
+        else
+          _ -> Repo.rollback(:invalid_token)
+        end
+      end, mode: :immediate)
 
-    with {:ok, query} <- UserToken.verify_change_email_token_query(token, context),
-         %UserToken{sent_to: email} <- Repo.one(query),
-         {:ok, _} <- Repo.transaction(user_email_multi(user, email, context)) do
-      :ok
-    else
-      _ -> :error
+    case result do
+      {:ok, _} -> :ok
+      {:error, _} -> :error
     end
-  end
-
-  defp user_email_multi(user, email, context) do
-    changeset =
-      user
-      |> User.email_changeset(%{email: email})
-      |> User.confirm_changeset()
-
-    Ecto.Multi.new()
-    |> Ecto.Multi.update(:user, changeset)
-    |> Ecto.Multi.delete_all(:tokens, UserToken.by_user_and_contexts_query(user, [context]))
   end
 
   @doc ~S"""
@@ -226,30 +246,37 @@ defmodule SeatyReservation.Users do
 
   """
   def update_user_password(user, password, attrs) do
-    changeset =
-      user
+    Repo.transaction(fn ->
+      user.id
+      |> get_user!()
       |> User.password_changeset(attrs)
       |> User.validate_current_password(password)
-
-    Ecto.Multi.new()
-    |> Ecto.Multi.update(:user, changeset)
-    |> Ecto.Multi.delete_all(:tokens, UserToken.by_user_and_contexts_query(user, :all))
-    |> Repo.transaction()
-    |> case do
-      {:ok, %{user: user}} -> {:ok, user}
-      {:error, :user, changeset, _} -> {:error, changeset}
-    end
+      |> update_user_and_delete_tokens(:all)
+    end, mode: :immediate)
   end
 
   ## Session
 
   @doc """
-  Generates a session token.
+  Generates a session token if the account still matches the authenticated user.
+  Returns nil if the account was deleted or its email, password or role changed.
   """
-  def generate_user_session_token(user) do
-    {token, user_token} = UserToken.build_session_token(user)
-    Repo.insert!(user_token)
-    token
+  def generate_user_session_token(%User{email: email, hashed_password: hash, role: role} = user) do
+    Repo.transaction(fn ->
+      case Repo.get(User, user.id) do
+        %User{email: ^email, hashed_password: ^hash, role: ^role} ->
+          {token, user_token} = UserToken.build_session_token(user)
+          Repo.insert!(user_token)
+          token
+
+        _ ->
+          Repo.rollback(:stale_user)
+      end
+    end, mode: :immediate)
+    |> case do
+      {:ok, token} -> token
+      {:error, :stale_user} -> nil
+    end
   end
 
   @doc """
@@ -265,6 +292,12 @@ defmodule SeatyReservation.Users do
   """
   def delete_user_session_token(token) do
     Repo.delete_all(UserToken.by_token_and_context_query(token, "session"))
+    :ok
+  end
+
+  @doc "Revokes all sign-in sessions for the user."
+  def revoke_user_sessions(%User{} = user) do
+    Repo.delete_all(UserToken.by_user_and_contexts_query(user, ["session"]))
     :ok
   end
 
@@ -300,19 +333,18 @@ defmodule SeatyReservation.Users do
   and the token is deleted.
   """
   def confirm_user(token) do
-    with {:ok, query} <- UserToken.verify_email_token_query(token, "confirm"),
-         %User{} = user <- Repo.one(query),
-         {:ok, %{user: user}} <- Repo.transaction(confirm_user_multi(user)) do
-      {:ok, user}
-    else
-      _ -> :error
+    Repo.transaction(fn ->
+      with {:ok, query} <- UserToken.verify_email_token_query(token, "confirm"),
+           %User{} = user <- Repo.one(query) do
+        user |> User.confirm_changeset() |> update_user_and_delete_tokens(["confirm"])
+      else
+        _ -> Repo.rollback(:invalid_token)
+      end
+    end, mode: :immediate)
+    |> case do
+      {:ok, user} -> {:ok, user}
+      {:error, _} -> :error
     end
-  end
-
-  defp confirm_user_multi(user) do
-    Ecto.Multi.new()
-    |> Ecto.Multi.update(:user, User.confirm_changeset(user))
-    |> Ecto.Multi.delete_all(:tokens, UserToken.by_user_and_contexts_query(user, ["confirm"]))
   end
 
   ## Reset password
@@ -355,7 +387,8 @@ defmodule SeatyReservation.Users do
   end
 
   @doc """
-  Resets the user password.
+  Resets the password for a user or an unexpired reset token.
+  A token is verified inside the password update transaction.
 
   ## Examples
 
@@ -366,14 +399,20 @@ defmodule SeatyReservation.Users do
       {:error, %Ecto.Changeset{}}
 
   """
-  def reset_user_password(user, attrs) do
-    Ecto.Multi.new()
-    |> Ecto.Multi.update(:user, User.password_changeset(user, attrs))
-    |> Ecto.Multi.delete_all(:tokens, UserToken.by_user_and_contexts_query(user, :all))
-    |> Repo.transaction()
-    |> case do
-      {:ok, %{user: user}} -> {:ok, user}
-      {:error, :user, changeset, _} -> {:error, changeset}
-    end
+  def reset_user_password(token, attrs) when is_binary(token) do
+    Repo.transaction(fn ->
+      case get_user_by_reset_password_token(token) do
+        %User{} = user -> persist_password_reset(user, attrs)
+        nil -> Repo.rollback(:invalid_token)
+      end
+    end, mode: :immediate)
+  end
+
+  def reset_user_password(%User{} = user, attrs) do
+    Repo.transaction(fn -> persist_password_reset(user, attrs) end, mode: :immediate)
+  end
+
+  defp persist_password_reset(user, attrs) do
+    user |> User.password_changeset(attrs) |> update_user_and_delete_tokens(:all)
   end
 end

@@ -51,6 +51,15 @@ defmodule SeatyReservationWeb.UserController do
     end
   end
 
+  def revoke_sessions(conn, %{"id" => id}) do
+    user = Users.get_user!(id)
+    :ok = Users.revoke_user_sessions(user)
+
+    conn
+    |> put_flash(:info, "All sessions revoked.")
+    |> redirect(to: ~p"/users/#{user}/edit")
+  end
+
   def delete(conn, %{"id" => id}) do
     user = Users.get_user!(id)
     {:ok, _user} = Users.delete_user(user)

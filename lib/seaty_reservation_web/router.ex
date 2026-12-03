@@ -226,6 +226,9 @@ defmodule SeatyReservationWeb.Router do
     put "/users/:id", UserController, :update,
       private: %{authorization: {:update, User}}
 
+    delete "/users/:id/sessions", UserController, :revoke_sessions,
+      private: %{authorization: {:update, User}}
+
     delete "/users/:id", UserController, :delete,
       private: %{authorization: {:delete, User}}
   end
