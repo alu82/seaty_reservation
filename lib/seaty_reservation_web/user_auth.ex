@@ -25,20 +25,14 @@ defmodule SeatyReservationWeb.UserAuth do
   disconnected on log out. The line can be safely removed
   if you are not using LiveView.
   """
-  def log_in_user(conn, user, params \\ %{}) do
-    if token = Users.generate_user_session_token(user) do
-      user_return_to = get_session(conn, :user_return_to)
+  def log_in_user(conn, token, params \\ %{}) do
+    user_return_to = get_session(conn, :user_return_to)
 
-      conn
-      |> renew_session()
-      |> put_token_in_session(token)
-      |> maybe_write_remember_me_cookie(token, params)
-      |> redirect(to: user_return_to || signed_in_path(conn))
-    else
-      conn
-      |> put_flash(:error, "Your account changed. Please log in again.")
-      |> redirect(to: ~p"/users/log_in")
-    end
+    conn
+    |> renew_session()
+    |> put_token_in_session(token)
+    |> maybe_write_remember_me_cookie(token, params)
+    |> redirect(to: user_return_to || signed_in_path(conn))
   end
 
   defp maybe_write_remember_me_cookie(conn, token, %{"remember_me" => "true"}) do
@@ -268,5 +262,5 @@ defmodule SeatyReservationWeb.UserAuth do
 
   defp maybe_store_return_to(conn), do: conn
 
-  defp signed_in_path(_conn), do: ~p"/"
+  defp signed_in_path(_conn), do: ~p"/events"
 end

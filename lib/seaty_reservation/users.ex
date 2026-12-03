@@ -1,276 +1,183 @@
 defmodule SeatyReservation.Users do
-  @moduledoc """
-  The Users context.
-  """
+  @moduledoc "Staff accounts, email-code authentication, and sessions."
 
-  import Ecto.Query, warn: false
+  import Ecto.Query
+  import Ecto.Changeset, only: [change: 2, changed?: 2, validate_inclusion: 3]
+  require Logger
+
   alias SeatyReservation.Repo
+  alias SeatyReservation.Users.{SignInCode, User, UserNotifier, UserToken}
 
-  alias SeatyReservation.Users.{User, UserToken, UserNotifier}
+  @staff_roles User.staff_roles()
+  @code_lifetime 10 * 60
+  @request_window 15 * 60
+  @request_limit 3
+  @attempt_limit 5
 
-  ## Database getters
-
-  @doc """
-  Gets a user by email.
-
-  ## Examples
-
-      iex> get_user_by_email("foo@example.com")
-      %User{}
-
-      iex> get_user_by_email("unknown@example.com")
-      nil
-
-  """
-  def get_user_by_email(email) when is_binary(email) do
-    Repo.get_by(User, email: email)
-  end
-
-  @doc """
-  Gets a user by email and password.
-
-  ## Examples
-
-      iex> get_user_by_email_and_password("foo@example.com", "correct_password")
-      %User{}
-
-      iex> get_user_by_email_and_password("foo@example.com", "invalid_password")
-      nil
-
-  """
-  def get_user_by_email_and_password(email, password)
-      when is_binary(email) and is_binary(password) do
-    user = Repo.get_by(User, email: email)
-    if User.valid_password?(user, password), do: user
-  end
-
-  @doc """
-  Gets a single user.
-
-  Raises `Ecto.NoResultsError` if the User does not exist.
-
-  ## Examples
-
-      iex> get_user!(123)
-      %User{}
-
-      iex> get_user!(456)
-      ** (Ecto.NoResultsError)
-
-  """
+  def get_user_by_email(email) when is_binary(email), do: Repo.get_by(User, email: email)
   def get_user!(id), do: Repo.get!(User, id)
+  def get_user(id), do: Repo.get(User, id)
+  def list_users, do: Repo.all(User)
+  def create_user(attrs), do: %User{} |> User.admin_changeset(attrs) |> Repo.insert()
+  def change_user(%User{} = user, attrs \\ %{}), do: User.admin_changeset(user, attrs)
 
-  def list_users do
-    Repo.all(User)
+  def invite_user(attrs, sign_in_url) do
+    changeset = %User{role: nil} |> change_user(attrs) |> validate_inclusion(:role, @staff_roles)
+
+    with {:ok, user} <- Repo.insert(changeset) do
+      {:ok, user, UserNotifier.deliver_invitation(user, sign_in_url)}
+    end
   end
 
-  def get_user(id), do: Repo.get(User, id)
-
-  def create_user(attrs) do
-    %User{}
-    |> User.admin_changeset(attrs)
-    |> Repo.insert()
+  def bootstrap_admin(email) do
+    Repo.transaction(fn ->
+      if Repo.exists?(from user in User, where: user.role == :admin) do
+        :already_exists
+      else
+        case create_user(%{email: email, role: :admin}) do
+          {:ok, user} -> user
+          {:error, changeset} -> Repo.rollback(changeset)
+        end
+      end
+    end, mode: :immediate)
   end
 
   def update_user(%User{} = user, attrs) do
     Repo.transaction(fn ->
-      changeset = user.id |> get_user!() |> User.admin_changeset(attrs)
+      changeset = user.id |> get_user!() |> change_user(attrs)
+      email_changed = changed?(changeset, :email)
+      changeset = if email_changed, do: change(changeset, confirmed_at: nil), else: changeset
 
-      contexts =
-        if Enum.any?([:hashed_password, :email, :role], &Ecto.Changeset.changed?(changeset, &1)) do
-          :all
-        end
+      case Repo.update(changeset) do
+        {:ok, updated} ->
+          if email_changed or changed?(changeset, :role), do: revoke_credentials(updated)
+          updated
 
-      update_user_and_delete_tokens(changeset, contexts)
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
     end, mode: :immediate)
   end
 
-  defp update_user_and_delete_tokens(changeset, contexts) do
-    case Repo.update(changeset) do
-      {:ok, user} ->
-        if contexts do
-          Repo.delete_all(UserToken.by_user_and_contexts_query(user, contexts))
-        end
+  def delete_user(%User{} = user), do: Repo.delete(user)
 
-        user
-
-      {:error, changeset} ->
-        Repo.rollback(changeset)
-    end
-  end
-
-  def delete_user(%User{} = user) do
-    Repo.delete(user)
-  end
-
-  def change_user(%User{} = user, attrs \\ %{}) do
-    User.admin_changeset(user, attrs, hash_password: false, validate_email: false)
-  end
-
-  ## User registration
-
-  @doc """
-  Registers a user.
-
-  ## Examples
-
-      iex> register_user(%{field: value})
-      {:ok, %User{}}
-
-      iex> register_user(%{field: bad_value})
-      {:error, %Ecto.Changeset{}}
-
-  """
-  def register_user(attrs) do
-    %User{}
-    |> User.registration_changeset(attrs)
-    |> Repo.insert()
-  end
-
-  @doc """
-  Returns an `%Ecto.Changeset{}` for tracking user changes.
-
-  ## Examples
-
-      iex> change_user_registration(user)
-      %Ecto.Changeset{data: %User{}}
-
-  """
-  def change_user_registration(%User{} = user, attrs \\ %{}) do
-    User.registration_changeset(user, attrs, hash_password: false, validate_email: false)
-  end
-
-  ## Settings
-
-  @doc """
-  Returns an `%Ecto.Changeset{}` for changing the user email.
-
-  ## Examples
-
-      iex> change_user_email(user)
-      %Ecto.Changeset{data: %User{}}
-
-  """
-  def change_user_email(user, attrs \\ %{}) do
-    User.email_changeset(user, attrs, validate_email: false)
-  end
-
-  @doc """
-  Emulates that the email will change without actually changing
-  it in the database.
-
-  ## Examples
-
-      iex> apply_user_email(user, "valid password", %{email: ...})
-      {:ok, %User{}}
-
-      iex> apply_user_email(user, "invalid password", %{email: ...})
-      {:error, %Ecto.Changeset{}}
-
-  """
-  def apply_user_email(user, password, attrs) do
-    user
-    |> User.email_changeset(attrs)
-    |> User.validate_current_password(password)
-    |> Ecto.Changeset.apply_action(:update)
-  end
-
-  @doc """
-  Updates the user email using the given token.
-
-  If the token matches, the user email is updated and the token is deleted.
-  The confirmed_at date is also updated to the current time.
-  """
-  def update_user_email(%User{id: id, email: current_email}, token) do
-    result =
-      Repo.transaction(fn ->
-        with %User{email: ^current_email} = current_user <- Repo.get(User, id),
-             context = "change:#{current_email}",
-             {:ok, query} <- UserToken.verify_change_email_token_query(token, context),
-             %UserToken{sent_to: email} <- Repo.one(from t in query, where: t.user_id == ^id) do
-          current_user
-          |> User.email_changeset(%{email: email})
-          |> User.confirm_changeset()
-          |> update_user_and_delete_tokens([context])
-        else
-          _ -> Repo.rollback(:invalid_token)
-        end
-      end, mode: :immediate)
+  def request_sign_in_code(email, browser_binding) do
+    result = Repo.transaction(fn ->
+      case get_user_by_email(email) do
+        %User{role: role} = user when role in @staff_roles -> issue_code(user, browser_binding)
+        _ -> :ignored
+      end
+    end, mode: :immediate)
 
     case result do
-      {:ok, _} -> :ok
-      {:error, _} -> :error
+      {:ok, {user, code}} -> deliver_sign_in_code(user, code)
+      {:ok, :ignored} -> :ok
+      {:error, _} -> Logger.warning("Could not issue staff sign-in code")
+    end
+
+    :ok
+  end
+
+  defp issue_code(user, browser_binding) do
+    now = NaiveDateTime.utc_now(:second)
+    cutoff = NaiveDateTime.add(now, -@request_window, :second)
+    Repo.delete_all(SignInCode.older_than(cutoff))
+    user_codes = SignInCode.for_user(user.id)
+
+    if Repo.aggregate(user_codes, :count) < @request_limit do
+      code = random_code()
+      binding = :crypto.hash(:sha256, browser_binding)
+      user_codes |> SignInCode.for_browser(binding) |> invalidate_codes()
+
+      Repo.insert!(%SignInCode{
+        user_id: user.id,
+        browser_binding: binding,
+        digest: code_digest(user.id, binding, code),
+        inserted_at: now
+      })
+
+      {user, code}
+    else
+      :ignored
     end
   end
 
-  @doc ~S"""
-  Delivers the update email instructions to the given user.
+  defp random_code do
+    <<number::unsigned-24>> = :crypto.strong_rand_bytes(3)
 
-  ## Examples
-
-      iex> deliver_user_update_email_instructions(user, current_email, &url(~p"/users/settings/confirm_email/#{&1}"))
-      {:ok, %{to: ..., body: ...}}
-
-  """
-  def deliver_user_update_email_instructions(%User{} = user, current_email, update_email_url_fun)
-      when is_function(update_email_url_fun, 1) do
-    {encoded_token, user_token} = UserToken.build_email_token(user, "change:#{current_email}")
-
-    Repo.insert!(user_token)
-    UserNotifier.deliver_update_email_instructions(user, update_email_url_fun.(encoded_token))
+    if number < 16_000_000 do
+      number |> rem(1_000_000) |> Integer.to_string() |> String.pad_leading(6, "0")
+    else
+      random_code()
+    end
   end
 
-  @doc """
-  Returns an `%Ecto.Changeset{}` for changing the user password.
-
-  ## Examples
-
-      iex> change_user_password(user)
-      %Ecto.Changeset{data: %User{}}
-
-  """
-  def change_user_password(user, attrs \\ %{}) do
-    User.password_changeset(user, attrs, hash_password: false)
+  defp code_digest(user_id, binding, code) do
+    secret = SeatyReservationWeb.Endpoint.config(:secret_key_base)
+    key = :crypto.mac(:hmac, :sha256, secret, "staff-sign-in-code-v1")
+    :crypto.mac(:hmac, :sha256, key, [Integer.to_string(user_id), binding, code])
   end
 
-  @doc """
-  Updates the user password.
+  defp deliver_sign_in_code(user, code) do
+    case Task.Supervisor.start_child(SeatyReservation.AuthMailSupervisor, fn ->
+      case UserNotifier.deliver_sign_in_code(user, code) do
+        {:ok, _} -> :ok
+        {:error, _} -> Logger.warning("Could not deliver staff sign-in code")
+      end
+    end) do
+      {:ok, _} -> :ok
+      {:error, _} -> Logger.warning("Could not schedule staff sign-in email")
+    end
+  end
 
-  ## Examples
+  def verify_sign_in_code(email, browser_binding, code) when is_binary(code) do
+    binding = :crypto.hash(:sha256, browser_binding)
 
-      iex> update_user_password(user, "valid password", %{password: ...})
-      {:ok, %User{}}
-
-      iex> update_user_password(user, "invalid password", %{password: ...})
-      {:error, %Ecto.Changeset{}}
-
-  """
-  def update_user_password(user, password, attrs) do
-    Repo.transaction(fn ->
-      user.id
-      |> get_user!()
-      |> User.password_changeset(attrs)
-      |> User.validate_current_password(password)
-      |> update_user_and_delete_tokens(:all)
+    result = Repo.transaction(fn ->
+      with %User{role: role} = user when role in @staff_roles <- get_user_by_email(email),
+           %SignInCode{} = challenge <- active_code(user.id, binding) do
+        verify_challenge(user, challenge, binding, code)
+      else
+        _ -> :invalid
+      end
     end, mode: :immediate)
+
+    case result do
+      {:ok, {:session, token}} -> {:ok, token}
+      _ -> :error
+    end
   end
 
-  ## Session
+  defp active_code(user_id, binding) do
+    cutoff = NaiveDateTime.add(NaiveDateTime.utc_now(:second), -@code_lifetime, :second)
 
-  @doc """
-  Generates a session token if the account still matches the authenticated user.
-  Returns nil if the account was deleted or its email, password or role changed.
-  """
-  def generate_user_session_token(%User{email: email, hashed_password: hash, role: role} = user) do
+    user_id
+    |> SignInCode.for_user()
+    |> SignInCode.for_browser(binding)
+    |> SignInCode.active()
+    |> where([code], code.inserted_at > ^cutoff and code.attempts < @attempt_limit)
+    |> Repo.one()
+  end
+
+  defp verify_challenge(user, challenge, binding, code) do
+    if byte_size(code) == 6 and
+         Plug.Crypto.secure_compare(challenge.digest, code_digest(user.id, binding, code)) do
+      Repo.update!(change(challenge, digest: nil))
+
+      if is_nil(user.confirmed_at), do: user |> User.confirm_changeset() |> Repo.update!()
+
+      {:session, insert_session(user)}
+    else
+      Repo.update!(change(challenge, attempts: challenge.attempts + 1))
+      :invalid
+    end
+  end
+
+  def generate_user_session_token(%User{email: email, role: role} = user) do
     Repo.transaction(fn ->
       case Repo.get(User, user.id) do
-        %User{email: ^email, hashed_password: ^hash, role: ^role} ->
-          {token, user_token} = UserToken.build_session_token(user)
-          Repo.insert!(user_token)
-          token
-
-        _ ->
-          Repo.rollback(:stale_user)
+        %User{email: ^email, role: ^role} -> insert_session(user)
+        _ -> Repo.rollback(:stale_user)
       end
     end, mode: :immediate)
     |> case do
@@ -279,140 +186,34 @@ defmodule SeatyReservation.Users do
     end
   end
 
-  @doc """
-  Gets the user with the given signed token.
-  """
+  defp insert_session(user) do
+    {token, user_token} = UserToken.build_session_token(user)
+    Repo.insert!(user_token)
+    token
+  end
+
   def get_user_by_session_token(token) do
     {:ok, query} = UserToken.verify_session_token_query(token)
     Repo.one(query)
   end
 
-  @doc """
-  Deletes the signed token with the given context.
-  """
   def delete_user_session_token(token) do
     Repo.delete_all(UserToken.by_token_and_context_query(token, "session"))
     :ok
   end
 
-  @doc "Revokes all sign-in sessions for the user."
   def revoke_user_sessions(%User{} = user) do
-    Repo.delete_all(UserToken.by_user_and_contexts_query(user, ["session"]))
+    {:ok, :ok} = Repo.transaction(fn -> revoke_credentials(user) end, mode: :immediate)
     :ok
   end
 
-  ## Confirmation
-
-  @doc ~S"""
-  Delivers the confirmation email instructions to the given user.
-
-  ## Examples
-
-      iex> deliver_user_confirmation_instructions(user, &url(~p"/users/confirm/#{&1}"))
-      {:ok, %{to: ..., body: ...}}
-
-      iex> deliver_user_confirmation_instructions(confirmed_user, &url(~p"/users/confirm/#{&1}"))
-      {:error, :already_confirmed}
-
-  """
-  def deliver_user_confirmation_instructions(%User{} = user, confirmation_url_fun)
-      when is_function(confirmation_url_fun, 1) do
-    if user.confirmed_at do
-      {:error, :already_confirmed}
-    else
-      {encoded_token, user_token} = UserToken.build_email_token(user, "confirm")
-      Repo.insert!(user_token)
-      UserNotifier.deliver_confirmation_instructions(user, confirmation_url_fun.(encoded_token))
-    end
+  defp revoke_credentials(user) do
+    Repo.delete_all(UserToken.by_user_and_contexts_query(user, :all))
+    user.id |> SignInCode.for_user() |> invalidate_codes()
+    :ok
   end
 
-  @doc """
-  Confirms a user by the given token.
-
-  If the token matches, the user account is marked as confirmed
-  and the token is deleted.
-  """
-  def confirm_user(token) do
-    Repo.transaction(fn ->
-      with {:ok, query} <- UserToken.verify_email_token_query(token, "confirm"),
-           %User{} = user <- Repo.one(query) do
-        user |> User.confirm_changeset() |> update_user_and_delete_tokens(["confirm"])
-      else
-        _ -> Repo.rollback(:invalid_token)
-      end
-    end, mode: :immediate)
-    |> case do
-      {:ok, user} -> {:ok, user}
-      {:error, _} -> :error
-    end
-  end
-
-  ## Reset password
-
-  @doc ~S"""
-  Delivers the reset password email to the given user.
-
-  ## Examples
-
-      iex> deliver_user_reset_password_instructions(user, &url(~p"/users/reset_password/#{&1}"))
-      {:ok, %{to: ..., body: ...}}
-
-  """
-  def deliver_user_reset_password_instructions(%User{} = user, reset_password_url_fun)
-      when is_function(reset_password_url_fun, 1) do
-    {encoded_token, user_token} = UserToken.build_email_token(user, "reset_password")
-    Repo.insert!(user_token)
-    UserNotifier.deliver_reset_password_instructions(user, reset_password_url_fun.(encoded_token))
-  end
-
-  @doc """
-  Gets the user by reset password token.
-
-  ## Examples
-
-      iex> get_user_by_reset_password_token("validtoken")
-      %User{}
-
-      iex> get_user_by_reset_password_token("invalidtoken")
-      nil
-
-  """
-  def get_user_by_reset_password_token(token) do
-    with {:ok, query} <- UserToken.verify_email_token_query(token, "reset_password"),
-         %User{} = user <- Repo.one(query) do
-      user
-    else
-      _ -> nil
-    end
-  end
-
-  @doc """
-  Resets the password for a user or an unexpired reset token.
-  A token is verified inside the password update transaction.
-
-  ## Examples
-
-      iex> reset_user_password(user, %{password: "new long password", password_confirmation: "new long password"})
-      {:ok, %User{}}
-
-      iex> reset_user_password(user, %{password: "valid", password_confirmation: "not the same"})
-      {:error, %Ecto.Changeset{}}
-
-  """
-  def reset_user_password(token, attrs) when is_binary(token) do
-    Repo.transaction(fn ->
-      case get_user_by_reset_password_token(token) do
-        %User{} = user -> persist_password_reset(user, attrs)
-        nil -> Repo.rollback(:invalid_token)
-      end
-    end, mode: :immediate)
-  end
-
-  def reset_user_password(%User{} = user, attrs) do
-    Repo.transaction(fn -> persist_password_reset(user, attrs) end, mode: :immediate)
-  end
-
-  defp persist_password_reset(user, attrs) do
-    user |> User.password_changeset(attrs) |> update_user_and_delete_tokens(:all)
+  defp invalidate_codes(query) do
+    query |> SignInCode.active() |> Repo.update_all(set: [digest: nil])
   end
 end

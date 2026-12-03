@@ -5,31 +5,19 @@ defmodule SeatyReservation.UsersFixtures do
   """
 
   def unique_user_email, do: "user#{System.unique_integer()}@example.com"
-  def valid_user_password, do: "hello world!"
-
-  def valid_user_attributes(attrs \\ %{}) do
-    Enum.into(attrs, %{
-      email: unique_user_email(),
-      password: valid_user_password()
-    })
-  end
-
   def user_fixture(attrs \\ %{}) do
-    attrs = valid_user_attributes(attrs)
-
-    {:ok, user} =
-      if Map.has_key?(attrs, :role) do
-        SeatyReservation.Users.create_user(attrs)
-      else
-        SeatyReservation.Users.register_user(attrs)
-      end
-
+    attrs = Map.new(attrs)
+    {:ok, user} = SeatyReservation.Users.create_user(Map.put_new(attrs, :email, unique_user_email()))
     user
   end
 
-  def extract_user_token(fun) do
-    {:ok, captured_email} = fun.(&"[TOKEN]#{&1}[TOKEN]")
-    [_, token | _] = String.split(captured_email.text_body, "[TOKEN]")
-    token
+  def receive_sign_in_code do
+    receive do
+      {:email, %{subject: "Your SeatyReservation sign-in code", text_body: body}} ->
+        [code] = Regex.run(~r/Your sign-in code is: ([0-9]{6})/, body, capture: :all_but_first)
+        code
+    after
+      1_000 -> raise "No sign-in code email received"
+    end
   end
 end

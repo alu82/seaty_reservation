@@ -2,101 +2,88 @@ defmodule SeatyReservationWeb.UserSessionControllerTest do
   use SeatyReservationWeb.ConnCase
 
   import SeatyReservation.UsersFixtures
+  alias SeatyReservation.Users
 
-  setup do
-    %{user: user_fixture()}
-  end
+  defmodule UnavailableMailer do
+    use Swoosh.Adapter
 
-  describe "GET /users/log_in" do
-    test "renders log in page", %{conn: conn} do
-      conn = get(conn, ~p"/users/log_in")
-      response = html_response(conn, 200)
-      assert response =~ "Log in"
-      assert response =~ "Forgot your password?"
-      assert response =~ ~s(<html lang="en")
-    end
-
-    test "redirects if already logged in", %{conn: conn, user: user} do
-      conn = conn |> log_in_user(user) |> get(~p"/users/log_in")
-      assert redirected_to(conn) == ~p"/"
+    def deliver(_email, _config) do
+      for caller <- List.wrap(Process.get(:"$callers")), do: send(caller, :smtp_failed)
+      {:error, :unavailable}
     end
   end
 
-  describe "POST /users/log_in" do
-    test "logs the user in", %{conn: conn, user: user} do
-      conn =
-        post(conn, ~p"/users/log_in", %{
-          "user" => %{"email" => user.email, "password" => valid_user_password()}
-        })
+  test "SMTP failure keeps the response generic and allows another request", %{conn: conn} do
+    config = Application.fetch_env!(:seaty_reservation, SeatyReservation.Mailer)
+    on_exit(fn -> Application.put_env(:seaty_reservation, SeatyReservation.Mailer, config) end)
 
-      assert get_session(conn, :user_token)
-      assert redirected_to(conn) == ~p"/"
+    Application.put_env(:seaty_reservation, SeatyReservation.Mailer, adapter: UnavailableMailer)
+    user = user_fixture(%{role: :editor})
+    requested = post(conn, ~p"/users/log_in", user: %{email: user.email})
 
-      # Now do a logged in request and assert on the menu
-      conn = get(conn, ~p"/")
-      response = html_response(conn, 200)
-      document = Floki.parse_document!(response)
-      navigation = "body > nav[aria-label='Main navigation']"
-      paths = [~p"/productions", ~p"/events", ~p"/reservations", ~p"/users/settings", ~p"/users/log_out"]
-      assert Floki.attribute(document, "#{navigation} > ul > li > a", "href") == paths
-      assert Floki.attribute(document, "#{navigation} details ul > li > a", "href") == paths
-      assert Floki.attribute(document, "header img", "src") == [~p"/images/logo.svg"]
-    end
+    assert_receive :smtp_failed
+    assert redirected_to(requested) == ~p"/users/log_in/code"
+    assert html_response(get(requested, ~p"/users/log_in/code"), 200) =~ "If a code can be sent"
 
-    test "logs the user in with remember me", %{conn: conn, user: user} do
-      conn =
-        post(conn, ~p"/users/log_in", %{
-          "user" => %{
-            "email" => user.email,
-            "password" => valid_user_password(),
-            "remember_me" => "true"
-          }
-        })
+    Application.put_env(:seaty_reservation, SeatyReservation.Mailer, config)
+    retry = post(requested, ~p"/users/log_in", user: %{email: user.email})
+    code = receive_sign_in_code()
+    assert redirected_to(post(retry, ~p"/users/log_in/code", user: %{sign_in_code: code})) == ~p"/events"
+  end
 
-      assert conn.resp_cookies["_seaty_reservation_web_user_remember_me"]
-      assert redirected_to(conn) == ~p"/"
-    end
+  test "the password and registration routes are gone", %{conn: conn} do
+    refute html_response(get(conn, ~p"/users/log_in"), 200) =~ "password"
 
-    test "logs the user in with return to", %{conn: conn, user: user} do
-      conn =
-        conn
-        |> init_test_session(user_return_to: "/foo/bar")
-        |> post(~p"/users/log_in", %{
-          "user" => %{
-            "email" => user.email,
-            "password" => valid_user_password()
-          }
-        })
-
-      assert redirected_to(conn) == "/foo/bar"
-      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Welcome back!"
-    end
-
-    test "emits error message with invalid credentials", %{conn: conn, user: user} do
-      conn =
-        post(conn, ~p"/users/log_in", %{
-          "user" => %{"email" => user.email, "password" => "invalid_password"}
-        })
-
-      response = html_response(conn, 200)
-      assert response =~ "Log in"
-      assert response =~ "Invalid email or password"
+    for {method, path} <- [
+          {:get, "/users/register"},
+          {:post, "/users/register"},
+          {:get, "/users/reset_password/old"},
+          {:get, "/users/confirm/old"},
+          {:get, "/users/settings/confirm_email/old"}
+        ] do
+      assert response(dispatch(conn, @endpoint, method, path), 404)
     end
   end
 
-  describe "DELETE /users/log_out" do
-    test "logs the user out", %{conn: conn, user: user} do
-      conn = conn |> log_in_user(user) |> delete(~p"/users/log_out")
-      assert redirected_to(conn) == ~p"/"
-      refute get_session(conn, :user_token)
-      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Logged out successfully"
+  test "a valid code signs in on the requesting browser and resumes navigation", %{conn: conn} do
+    user = user_fixture(%{role: :reader})
+    conn = get(conn, ~p"/productions")
+    assert redirected_to(conn) == ~p"/users/log_in"
+
+    requested = post(conn, ~p"/users/log_in", user: %{email: user.email})
+    code = receive_sign_in_code()
+    assert redirected_to(requested) == ~p"/users/log_in/code"
+    page = html_response(get(requested, ~p"/users/log_in/code"), 200)
+    assert page =~ "Six-digit code"
+    assert page =~ "one-time-code"
+
+    other_browser = post(build_conn(), ~p"/users/log_in/code", user: %{sign_in_code: code})
+    assert redirected_to(other_browser) == ~p"/users/log_in"
+
+    signed_in = post(requested, ~p"/users/log_in/code",
+      user: %{sign_in_code: code, remember_me: "true"}
+    )
+
+    assert redirected_to(signed_in) == ~p"/productions"
+    assert signed_in.resp_cookies["_seaty_reservation_web_user_remember_me"]
+    refute get_session(signed_in, :sign_in_binding)
+    assert Users.get_user!(user.id).confirmed_at
+    assert html_response(get(signed_in, ~p"/productions"), 200)
+
+    replay = post(requested, ~p"/users/log_in/code", user: %{sign_in_code: code})
+    assert html_response(replay, 200) =~ "invalid or has expired"
+    refute get_session(replay, :user_token)
+  end
+
+  test "unknown and guest-level accounts get the same response and no code email", %{conn: conn} do
+    guest = user_fixture()
+
+    for email <- [guest.email, "unknown@example.com"] do
+      requested = post(conn, ~p"/users/log_in", user: %{email: email})
+      assert redirected_to(requested) == ~p"/users/log_in/code"
+      assert html_response(get(requested, ~p"/users/log_in/code"), 200) =~ "If a code can be sent"
     end
 
-    test "succeeds even if the user is not logged in", %{conn: conn} do
-      conn = delete(conn, ~p"/users/log_out")
-      assert redirected_to(conn) == ~p"/"
-      refute get_session(conn, :user_token)
-      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Logged out successfully"
-    end
+    refute_receive {:email, _}
   end
 end

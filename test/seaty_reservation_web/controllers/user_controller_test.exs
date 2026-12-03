@@ -5,8 +5,7 @@ defmodule SeatyReservationWeb.UserControllerTest do
 
   import SeatyReservation.UsersFixtures
 
-  @remember_me_cookie "_seaty_reservation_web_user_remember_me"
-  @create_attrs %{email: "test@example.com", password: "password123456789012", role: :user}
+  @create_attrs %{email: "test@example.com", role: :editor}
   @update_attrs %{email: "updated@example.com", role: :editor}
   @invalid_attrs %{email: nil}
 
@@ -20,10 +19,18 @@ defmodule SeatyReservationWeb.UserControllerTest do
       document = conn |> html_response(200) |> Floki.parse_document!()
       assert [heading] = Floki.find(document, "main header h1")
       assert heading |> Floki.text() |> String.trim() == "Users"
+      assert [_] = Floki.find(document, "body > nav > ul a[href='/users'][aria-current=page]")
       assert [_] = Floki.find(document, "#users [popovertarget] .hero-ellipsis-horizontal")
       assert [_] = Floki.find(document, "#users [role=menu] a[href$='/edit']")
       assert Floki.find(document, "#users td:last-child > div > a, #users [data-method=delete]") == []
     end
+  end
+
+  test "editors cannot open user forms or invite staff", %{conn: conn} do
+    editor = editor_conn(conn)
+    assert redirected_to(get(editor, ~p"/users/new")) == ~p"/"
+    assert redirected_to(post(editor, ~p"/users", user: @create_attrs)) == ~p"/"
+    refute Users.get_user_by_email(@create_attrs.email)
   end
 
   describe "new user" do
@@ -34,6 +41,7 @@ defmodule SeatyReservationWeb.UserControllerTest do
         |> get(~p"/users/new")
 
       assert html_response(conn, 200) =~ "New user"
+      refute html_response(conn, 200) =~ ~s(type="password")
     end
   end
 
@@ -44,6 +52,8 @@ defmodule SeatyReservationWeb.UserControllerTest do
         |> admin_conn()
         |> post(~p"/users", user: @create_attrs)
 
+      assert_receive {:email, %{subject: "You’re invited to SeatyReservation", text_body: body}}
+      assert body =~ "/users/log_in"
       assert %{id: id} = redirected_params(conn)
       assert redirected_to(conn) == ~p"/users/#{id}"
 
@@ -72,6 +82,7 @@ defmodule SeatyReservationWeb.UserControllerTest do
 
       page = html_response(conn, 200)
       assert page =~ "Edit user"
+      refute page =~ ~s(type="password")
       document = Floki.parse_document!(page)
       assert [_] = Floki.find(document, "details button[data-method=delete][data-to='/users/#{user.id}']")
       assert Floki.attribute(document, "details [data-method=delete]", "data-confirm") ==
@@ -82,49 +93,23 @@ defmodule SeatyReservationWeb.UserControllerTest do
     end
   end
 
-  test "changing a password revokes sessions, remember-me cookies and reset links" do
+  test "changing an address clears confirmation and revokes sessions and pending codes" do
     user = user_fixture(%{role: :admin})
+    binding = "browser"
+    Users.request_sign_in_code(user.email, binding)
+    assert {:ok, _} = Users.verify_sign_in_code(user.email, binding, receive_sign_in_code())
+    assert Users.get_user!(user.id).confirmed_at
+
     session = log_in_user(build_conn(), user)
+    Users.request_sign_in_code(user.email, binding)
+    pending_code = receive_sign_in_code()
 
-    remembered =
-      post(build_conn(), ~p"/users/log_in",
-        user: %{email: user.email, password: valid_user_password(), remember_me: "true"}
-      )
-
-    signed_cookie = remembered.resp_cookies[@remember_me_cookie].value
-    remember_me = put_req_cookie(build_conn(), @remember_me_cookie, signed_cookie)
-
-    reset_token =
-      extract_user_token(fn url ->
-        Users.deliver_user_reset_password_instructions(user, url)
-      end)
-
-    assert html_response(get(session, ~p"/users"), 200)
-    assert html_response(get(remember_me, ~p"/users"), 200)
-    assert html_response(get(build_conn(), ~p"/users/reset_password/#{reset_token}"), 200)
-
-    admin = admin_conn(build_conn())
-    new_password = "new valid admin password"
-    updated = patch(admin, ~p"/users/#{user}", user: %{password: new_password})
+    updated = patch(admin_conn(build_conn()), ~p"/users/#{user}", user: %{email: "new@example.com"})
     assert redirected_to(updated) == ~p"/users/#{user}"
-    assert html_response(get(updated, ~p"/users"), 200)
-
     assert redirected_to(get(session, ~p"/users")) == ~p"/users/log_in"
-    assert redirected_to(get(remember_me, ~p"/users")) == ~p"/users/log_in"
-
-    reset =
-      put(build_conn(), ~p"/users/reset_password/#{reset_token}",
-        user: %{password: "another valid password", password_confirmation: "another valid password"}
-      )
-
-    assert redirected_to(reset) == ~p"/"
-    assert Users.get_user_by_email_and_password(user.email, new_password)
-    refute Users.get_user_by_email_and_password(user.email, valid_user_password())
-
-    fresh_login =
-      post(build_conn(), ~p"/users/log_in", user: %{email: user.email, password: new_password})
-
-    assert html_response(get(fresh_login, ~p"/users"), 200)
+    refute Users.get_user!(user.id).confirmed_at
+    assert :error = Users.verify_sign_in_code(user.email, binding, pending_code)
+    assert :error = Users.verify_sign_in_code("new@example.com", binding, pending_code)
   end
 
   test "a promotion requires a new sign-in" do
@@ -137,16 +122,14 @@ defmodule SeatyReservationWeb.UserControllerTest do
     assert html_response(get(log_in_user(build_conn(), Users.get_user!(user.id)), ~p"/users"), 200)
   end
 
-  test "only admins can revoke all sessions while keeping account links valid" do
+  test "only admins can revoke all sessions and outstanding sign-in codes" do
     user = user_fixture(%{role: :admin})
     session = log_in_user(build_conn(), user)
     second_token = Users.generate_user_session_token(user)
     path = ~p"/users/#{user}/sessions"
 
-    reset_token =
-      extract_user_token(fn url ->
-        Users.deliver_user_reset_password_instructions(user, url)
-      end)
+    Users.request_sign_in_code(user.email, "browser")
+    code = receive_sign_in_code()
 
     assert redirected_to(delete(build_conn(), path)) == ~p"/users/log_in"
     assert redirected_to(delete(editor_conn(build_conn()), path)) == ~p"/"
@@ -156,7 +139,7 @@ defmodule SeatyReservationWeb.UserControllerTest do
     assert redirected_to(revoked) == ~p"/users/#{user}/edit"
     assert redirected_to(get(session, ~p"/users")) == ~p"/users/log_in"
     refute Users.get_user_by_session_token(second_token)
-    assert html_response(get(build_conn(), ~p"/users/reset_password/#{reset_token}"), 200)
+    assert :error = Users.verify_sign_in_code(user.email, "browser", code)
     assert redirected_to(delete(revoked, path)) == ~p"/users/#{user}/edit"
   end
 

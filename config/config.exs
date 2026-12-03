@@ -58,6 +58,7 @@ config :logger, :console,
 
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
+config :phoenix, :filter_parameters, ["password", "sign_in_code"]
 
 # set the locales
 config :seaty_reservation, SeatyReservationWeb.Gettext, locales: ~w(de en)

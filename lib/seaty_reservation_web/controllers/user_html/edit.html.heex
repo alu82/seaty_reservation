@@ -1,6 +1,6 @@
 <.page_header>Edit user <%= @user.id %></.page_header>
 
-<.user_form changeset={@changeset} action={~p"/users/#{@user}"} />
+<.user_form changeset={@changeset} action={~p"/users/#{@user}"} roles={["user", "reader", "editor", "admin"]} submit_label="Save user" />
 
 <.button
   :if={Authorization.update?(Authorization.can(@current_user.role), User)}

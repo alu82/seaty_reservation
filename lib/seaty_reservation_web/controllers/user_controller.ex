@@ -15,10 +15,17 @@ defmodule SeatyReservationWeb.UserController do
   end
 
   def create(conn, %{"user" => user_params}) do
-    case Users.create_user(user_params) do
-      {:ok, user} ->
+    sign_in_url = url(~p"/users/log_in")
+
+    case Users.invite_user(user_params, sign_in_url) do
+      {:ok, user, {:ok, _}} ->
         conn
-        |> put_flash(:info, "User created successfully.")
+        |> put_flash(:info, "User created and invitation sent.")
+        |> redirect(to: ~p"/users/#{user}")
+
+      {:ok, user, {:error, _}} ->
+        conn
+        |> put_flash(:error, "User created. Email delivery failed. Share this sign-in URL: #{sign_in_url}")
         |> redirect(to: ~p"/users/#{user}")
 
       {:error, %Ecto.Changeset{} = changeset} ->

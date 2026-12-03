@@ -32,6 +32,17 @@ defmodule SeatyReservationWeb.Router do
     plug :staff_presentation
   end
 
+  pipeline :staff_user_id do
+    plug :require_numeric_user_id
+  end
+
+  defp require_numeric_user_id(%{path_params: %{"id" => id}} = conn, _opts) do
+    case Integer.parse(id) do
+      {number, ""} when number > 0 and number <= 9_223_372_036_854_775_807 -> conn
+      _ -> raise Phoenix.Router.NoRouteError, conn: conn, router: __MODULE__
+    end
+  end
+
   defp staff_presentation(conn, _opts) do
     Gettext.put_locale(SeatyReservationWeb.Gettext, "en")
     assign(conn, :admin_layout, true)
@@ -54,34 +65,18 @@ defmodule SeatyReservationWeb.Router do
   end
 
   scope "/", SeatyReservationWeb do
-    pipe_through [:browser, :authenticated, :staff]
-
-    get "/users/settings", UserSettingsController, :edit
-    put "/users/settings", UserSettingsController, :update
-    get "/users/settings/confirm_email/:token", UserSettingsController, :confirm_email
-  end
-
-  scope "/", SeatyReservationWeb do
     pipe_through [:browser, :staff, :redirect_if_user_is_authenticated]
 
-    get "/users/register", UserRegistrationController, :new
-    post "/users/register", UserRegistrationController, :create
     get "/users/log_in", UserSessionController, :new
     post "/users/log_in", UserSessionController, :create
-    get "/users/reset_password", UserResetPasswordController, :new
-    post "/users/reset_password", UserResetPasswordController, :create
-    get "/users/reset_password/:token", UserResetPasswordController, :edit
-    put "/users/reset_password/:token", UserResetPasswordController, :update
+    get "/users/log_in/code", UserSessionController, :code
+    post "/users/log_in/code", UserSessionController, :verify
   end
 
   scope "/", SeatyReservationWeb do
     pipe_through [:browser, :staff]
 
     delete "/users/log_out", UserSessionController, :delete
-    get "/users/confirm", UserConfirmationController, :new
-    post "/users/confirm", UserConfirmationController, :create
-    get "/users/confirm/:token", UserConfirmationController, :edit
-    post "/users/confirm/:token", UserConfirmationController, :update
   end
 
   scope "/", SeatyReservationWeb do
@@ -213,6 +208,10 @@ defmodule SeatyReservationWeb.Router do
 
     post "/users", UserController, :create,
       private: %{authorization: {:create, User}}
+  end
+
+  scope "/", SeatyReservationWeb do
+    pipe_through [:browser, :staff_user_id, :authenticated, :authorized, :staff]
 
     get "/users/:id", UserController, :show,
       private: %{authorization: {:show, User}}

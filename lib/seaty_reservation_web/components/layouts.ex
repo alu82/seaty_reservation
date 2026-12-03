@@ -1,14 +1,23 @@
 defmodule SeatyReservationWeb.Layouts do
   use SeatyReservationWeb, :html
 
-  defp navigation_items do
+  alias SeatyReservation.Authorization
+  alias SeatyReservation.Users.User
+
+  defp navigation_items(role) do
     [
       {"Productions", ~p"/productions", ["productions"], nil},
       {"Events", ~p"/events", ["events"], nil},
-      {"Reservations", ~p"/reservations", ["reservations"], nil},
-      {"Settings", ~p"/users/settings", ["users", "settings"], nil},
-      {"Logout", ~p"/users/log_out", nil, "delete"}
-    ]
+      {"Reservations", ~p"/reservations", ["reservations"], nil}
+    ] ++ users_navigation(role) ++ [{"Logout", ~p"/users/log_out", nil, "delete"}]
+  end
+
+  defp users_navigation(role) do
+    if Authorization.allowed?(Authorization.can(role), :index, User) do
+      [{"Users", ~p"/users", ["users"], nil}]
+    else
+      []
+    end
   end
 
   defp nav_current(_conn, nil), do: nil
@@ -27,7 +36,7 @@ defmodule SeatyReservationWeb.Layouts do
 
   defp navigation_links(assigns) do
     ~H"""
-    <li :for={{label, href, section, method} <- navigation_items()}>
+    <li :for={{label, href, section, method} <- navigation_items(@conn.assigns.current_user.role)}>
       <.link
         href={href}
         method={method || "get"}

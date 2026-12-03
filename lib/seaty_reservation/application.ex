@@ -16,6 +16,7 @@ defmodule SeatyReservation.Application do
       {Phoenix.PubSub, name: SeatyReservation.PubSub},
       # Start Finch
       {Finch, name: SeatyReservation.Finch},
+      {Task.Supervisor, name: SeatyReservation.AuthMailSupervisor},
       # Start the Endpoint (http/https)
       SeatyReservationWeb.Endpoint
       # Start a worker by calling: SeatyReservation.Worker.start_link(arg)

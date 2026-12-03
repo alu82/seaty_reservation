@@ -1,9 +1,0 @@
-<div class="mx-auto max-w-sm">
-  <.page_header>Confirm account</.page_header>
-
-  <.simple_form compact for={@conn.params["user"]} as={:user} action={~p"/users/confirm/#{@token}"}>
-    <:actions>
-      <.button class="w-full">Confirm my account</.button>
-    </:actions>
-  </.simple_form>
-</div>

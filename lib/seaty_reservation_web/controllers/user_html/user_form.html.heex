@@ -2,10 +2,9 @@
   <.error :if={@changeset.action}>
     Check the highlighted fields and try again.
   </.error>
-  <.input field={f[:email]} type="text" label="Email" required />
-  <.input field={f[:password]} type="password" label="Password" />
-  <.input field={f[:role]} type="select" label="Role" options={["user", "reader", "editor", "admin"]} />
+  <.input field={f[:email]} type="email" label="Email" required />
+  <.input field={f[:role]} type="select" label="Role" options={@roles} />
   <:actions>
-    <.button type="submit">Save user</.button>
+    <.button type="submit"><%= @submit_label %></.button>
   </:actions>
 </.simple_form>

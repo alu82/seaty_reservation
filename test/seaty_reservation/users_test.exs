@@ -1,579 +1,71 @@
 defmodule SeatyReservation.UsersTest do
   use SeatyReservation.DataCase
 
-  alias SeatyReservation.Users
-
   import SeatyReservation.UsersFixtures
-  alias SeatyReservation.Users.{User, UserToken}
+  alias SeatyReservation.Users
+  alias SeatyReservation.Users.SignInCode
 
-  describe "update_user/2" do
-    test "revokes all account tokens on email change and rejects stale session issuance" do
-      user = user_fixture()
-      session = Users.generate_user_session_token(user)
-      other_session = Users.generate_user_session_token(user_fixture())
-      new_email = unique_user_email()
+  test "bootstraps only one admin and refuses to promote an existing account" do
+    existing = user_fixture(%{role: :editor})
+    assert {:error, changeset} = Users.bootstrap_admin(existing.email)
+    assert errors_on(changeset).email == ["has already been taken"]
 
-      for context <- ["confirm", "reset_password", "change:#{user.email}"] do
-        {_, token} = UserToken.build_email_token(user, context)
-        Repo.insert!(token)
-      end
+    results =
+      ["first@example.com", "second@example.com"]
+      |> Task.async_stream(&Users.bootstrap_admin/1, max_concurrency: 2)
+      |> Enum.map(fn {:ok, result} -> result end)
 
-      assert {:ok, updated} = Users.update_user(user, %{email: new_email})
-      assert updated.email == new_email
-      refute Repo.exists?(UserToken.by_user_and_contexts_query(user, :all))
-      refute Users.get_user_by_session_token(session)
-      assert Users.get_user_by_session_token(other_session)
-      refute Users.generate_user_session_token(user)
-      assert Users.generate_user_session_token(updated)
-    end
-
-    test "leaves tokens live after unchanged input or failed validation" do
-      user = user_fixture()
-      session = Users.generate_user_session_token(user)
-
-      assert {:ok, _} = Users.update_user(user, %{email: user.email, role: user.role, password: ""})
-      assert {:error, %Ecto.Changeset{}} = Users.update_user(user, %{password: "short", role: :admin})
-      assert %{role: :user} = Users.get_user_by_session_token(session)
-    end
-
-    test "rejects a reset token previously checked before administrative recovery" do
-      user = user_fixture()
-      {token, stored_token} = UserToken.build_email_token(user, "reset_password")
-      Repo.insert!(stored_token)
-      assert Users.get_user_by_reset_password_token(token)
-
-      assert {:ok, _} = Users.update_user(user, %{password: "admin replacement password"})
-      assert {:error, :invalid_token} = Users.reset_user_password(token, %{password: "late reset password"})
-      assert {:error, %Ecto.Changeset{}} =
-               Users.update_user_password(user, valid_user_password(), %{password: "late password change"})
-
-      assert Users.get_user_by_email_and_password(user.email, "admin replacement password")
-    end
+    assert Enum.count(results, &match?({:ok, %{role: :admin}}, &1)) == 1
+    assert {:ok, :already_exists} in results
+    assert Users.get_user!(existing.id).role == :editor
   end
 
-  describe "get_user_by_email/1" do
-    test "does not return the user if the email does not exist" do
-      refute Users.get_user_by_email("unknown@example.com")
-    end
+  test "expires codes and caps wrong guesses per challenge" do
+    user = user_fixture(%{role: :editor})
+    assert :ok = Users.request_sign_in_code(user.email, "first")
+    expired = receive_sign_in_code()
 
-    test "returns the user if the email exists" do
-      %{id: id} = user = user_fixture()
-      assert %User{id: ^id} = Users.get_user_by_email(user.email)
-    end
+    SignInCode.for_user(user.id)
+    |> Repo.update_all(set: [inserted_at: NaiveDateTime.add(NaiveDateTime.utc_now(:second), -601)])
+
+    assert :error = Users.verify_sign_in_code(user.email, "first", expired)
+    assert :ok = Users.request_sign_in_code(user.email, "second")
+    code = receive_sign_in_code()
+    wrong = if code == "000000", do: "000001", else: "000000"
+
+    for _ <- 1..5, do: assert(:error == Users.verify_sign_in_code(user.email, "second", wrong))
+    assert :error = Users.verify_sign_in_code(user.email, "second", code)
   end
 
-  describe "get_user_by_email_and_password/2" do
-    test "does not return the user if the email does not exist" do
-      refute Users.get_user_by_email_and_password("unknown@example.com", "hello world!")
-    end
+  test "throttling counts consumed and superseded codes across browsers" do
+    user = user_fixture(%{role: :editor})
+    assert :ok = Users.request_sign_in_code(user.email, "first")
+    first = receive_sign_in_code()
+    assert {:ok, _} = Users.verify_sign_in_code(user.email, "first", first)
 
-    test "does not return the user if the password is not valid" do
-      user = user_fixture()
-      refute Users.get_user_by_email_and_password(user.email, "invalid")
-    end
+    assert :ok = Users.request_sign_in_code(user.email, "second")
+    _superseded = receive_sign_in_code()
+    assert :ok = Users.request_sign_in_code(user.email, "second")
+    current = receive_sign_in_code()
 
-    test "returns the user if the email and password are valid" do
-      %{id: id} = user = user_fixture()
-
-      assert %User{id: ^id} =
-               Users.get_user_by_email_and_password(user.email, valid_user_password())
-    end
+    assert Repo.aggregate(SignInCode.active(SignInCode.for_user(user.id)), :count) == 1
+    assert :ok = Users.request_sign_in_code(user.email, "third")
+    refute_receive {:email, _}
+    assert :error = Users.verify_sign_in_code(user.email, "third", current)
+    assert {:ok, _} = Users.verify_sign_in_code(user.email, "second", current)
   end
 
-  describe "get_user!/1" do
-    test "raises if id is invalid" do
-      assert_raise Ecto.NoResultsError, fn ->
-        Users.get_user!(-1)
-      end
-    end
-
-    test "returns the user with the given id" do
-      %{id: id} = user = user_fixture()
-      assert %User{id: ^id} = Users.get_user!(user.id)
-    end
-  end
-
-  describe "register_user/1" do
-    test "requires email and password to be set" do
-      {:error, changeset} = Users.register_user(%{})
-
-      assert %{
-               password: ["can't be blank"],
-               email: ["can't be blank"]
-             } = errors_on(changeset)
-    end
-
-    test "validates email and password when given" do
-      {:error, changeset} = Users.register_user(%{email: "not valid", password: "not valid"})
-
-      assert %{
-               email: ["must have the @ sign and no spaces"],
-               password: ["should be at least 12 character(s)"]
-             } = errors_on(changeset)
-    end
-
-    test "validates maximum values for email and password for security" do
-      too_long = String.duplicate("db", 100)
-      {:error, changeset} = Users.register_user(%{email: too_long, password: too_long})
-      assert "should be at most 160 character(s)" in errors_on(changeset).email
-      assert "should be at most 72 character(s)" in errors_on(changeset).password
-    end
-
-    test "validates email uniqueness" do
-      %{email: email} = user_fixture()
-      {:error, changeset} = Users.register_user(%{email: email})
-      assert "has already been taken" in errors_on(changeset).email
-
-      # Now try with the upper cased email too, to check that email case is ignored.
-      {:error, changeset} = Users.register_user(%{email: String.upcase(email)})
-      assert "has already been taken" in errors_on(changeset).email
-    end
-
-    test "registers users with a hashed password" do
-      email = unique_user_email()
-      {:ok, user} = Users.register_user(valid_user_attributes(email: email))
-      assert user.email == email
-      assert is_binary(user.hashed_password)
-      assert is_nil(user.confirmed_at)
-      assert is_nil(user.password)
-    end
-  end
-
-  describe "change_user_registration/2" do
-    test "keeps the default role when registration attributes include a role" do
-      changeset = Users.change_user_registration(%User{}, valid_user_attributes(role: :admin))
-
-      assert changeset.valid?
-      assert Ecto.Changeset.get_field(changeset, :role) == :user
-    end
-
-    test "returns a changeset" do
-      assert %Ecto.Changeset{} = changeset = Users.change_user_registration(%User{})
-      assert changeset.required == [:password, :email]
-    end
-
-    test "allows fields to be set" do
-      email = unique_user_email()
-      password = valid_user_password()
-
-      changeset =
-        Users.change_user_registration(
-          %User{},
-          valid_user_attributes(email: email, password: password)
-        )
-
-      assert changeset.valid?
-      assert get_change(changeset, :email) == email
-      assert get_change(changeset, :password) == password
-      assert is_nil(get_change(changeset, :hashed_password))
-    end
-  end
-
-  describe "change_user_email/2" do
-    test "returns a user changeset" do
-      assert %Ecto.Changeset{} = changeset = Users.change_user_email(%User{})
-      assert changeset.required == [:email]
-    end
-  end
-
-  describe "apply_user_email/3" do
-    setup do
-      %{user: user_fixture()}
-    end
-
-    test "requires email to change", %{user: user} do
-      {:error, changeset} = Users.apply_user_email(user, valid_user_password(), %{})
-      assert %{email: ["did not change"]} = errors_on(changeset)
-    end
-
-    test "validates email", %{user: user} do
-      {:error, changeset} =
-        Users.apply_user_email(user, valid_user_password(), %{email: "not valid"})
-
-      assert %{email: ["must have the @ sign and no spaces"]} = errors_on(changeset)
-    end
-
-    test "validates maximum value for email for security", %{user: user} do
-      too_long = String.duplicate("db", 100)
-
-      {:error, changeset} =
-        Users.apply_user_email(user, valid_user_password(), %{email: too_long})
-
-      assert "should be at most 160 character(s)" in errors_on(changeset).email
-    end
-
-    test "validates email uniqueness", %{user: user} do
-      %{email: email} = user_fixture()
-      password = valid_user_password()
-
-      {:error, changeset} = Users.apply_user_email(user, password, %{email: email})
-
-      assert "has already been taken" in errors_on(changeset).email
-    end
-
-    test "validates current password", %{user: user} do
-      {:error, changeset} =
-        Users.apply_user_email(user, "invalid", %{email: unique_user_email()})
-
-      assert %{current_password: ["is not valid"]} = errors_on(changeset)
-    end
-
-    test "applies the email without persisting it", %{user: user} do
-      email = unique_user_email()
-      {:ok, user} = Users.apply_user_email(user, valid_user_password(), %{email: email})
-      assert user.email == email
-      assert Users.get_user!(user.id).email != email
-    end
-  end
-
-  describe "deliver_user_update_email_instructions/3" do
-    setup do
-      %{user: user_fixture()}
-    end
-
-    test "sends token through notification", %{user: user} do
-      token =
-        extract_user_token(fn url ->
-          Users.deliver_user_update_email_instructions(user, "current@example.com", url)
-        end)
-
-      {:ok, token} = Base.url_decode64(token, padding: false)
-      assert user_token = Repo.get_by(UserToken, token: :crypto.hash(:sha256, token))
-      assert user_token.user_id == user.id
-      assert user_token.sent_to == user.email
-      assert user_token.context == "change:current@example.com"
-    end
-  end
-
-  describe "update_user_email/2" do
-    setup do
-      user = user_fixture()
-      email = unique_user_email()
-
-      token =
-        extract_user_token(fn url ->
-          Users.deliver_user_update_email_instructions(%{user | email: email}, user.email, url)
-        end)
-
-      %{user: user, token: token, email: email}
-    end
-
-    test "updates the email with a valid token", %{user: user, token: token, email: email} do
-      assert Users.update_user_email(user, token) == :ok
-      changed_user = Repo.get!(User, user.id)
-      assert changed_user.email != user.email
-      assert changed_user.email == email
-      assert changed_user.confirmed_at
-      assert changed_user.confirmed_at != user.confirmed_at
-      refute Repo.get_by(UserToken, user_id: user.id)
-    end
-
-    test "does not update email with invalid token", %{user: user} do
-      assert Users.update_user_email(user, "oops") == :error
-      assert Repo.get!(User, user.id).email == user.email
-      assert Repo.get_by(UserToken, user_id: user.id)
-    end
-
-    test "does not update email if user email changed", %{user: user, token: token} do
-      assert Users.update_user_email(%{user | email: "current@example.com"}, token) == :error
-      assert Repo.get!(User, user.id).email == user.email
-      assert Repo.get_by(UserToken, user_id: user.id)
-    end
-
-    test "does not update email if token expired", %{user: user, token: token} do
-      {1, nil} = Repo.update_all(UserToken, set: [inserted_at: ~N[2020-01-01 00:00:00]])
-      assert Users.update_user_email(user, token) == :error
-      assert Repo.get!(User, user.id).email == user.email
-      assert Repo.get_by(UserToken, user_id: user.id)
-    end
-
-    test "rejects a token belonging to another user after email reuse", %{user: user} do
-      former_user = user_fixture()
-      {token, stored_token} =
-        UserToken.build_email_token(%{former_user | email: unique_user_email()}, "change:#{user.email}")
-
-      Repo.insert!(stored_token)
-      assert Users.update_user_email(user, token) == :error
-      assert Users.get_user!(user.id).email == user.email
-    end
-  end
-
-  describe "change_user_password/2" do
-    test "returns a user changeset" do
-      assert %Ecto.Changeset{} = changeset = Users.change_user_password(%User{})
-      assert changeset.required == [:password]
-    end
-
-    test "allows fields to be set" do
-      changeset =
-        Users.change_user_password(%User{}, %{
-          "password" => "new valid password"
-        })
-
-      assert changeset.valid?
-      assert get_change(changeset, :password) == "new valid password"
-      assert is_nil(get_change(changeset, :hashed_password))
-    end
-  end
-
-  describe "update_user_password/3" do
-    setup do
-      %{user: user_fixture()}
-    end
-
-    test "validates password", %{user: user} do
-      {:error, changeset} =
-        Users.update_user_password(user, valid_user_password(), %{
-          password: "not valid",
-          password_confirmation: "another"
-        })
-
-      assert %{
-               password: ["should be at least 12 character(s)"],
-               password_confirmation: ["does not match password"]
-             } = errors_on(changeset)
-    end
-
-    test "validates maximum values for password for security", %{user: user} do
-      too_long = String.duplicate("db", 100)
-
-      {:error, changeset} =
-        Users.update_user_password(user, valid_user_password(), %{password: too_long})
-
-      assert "should be at most 72 character(s)" in errors_on(changeset).password
-    end
-
-    test "validates current password", %{user: user} do
-      {:error, changeset} =
-        Users.update_user_password(user, "invalid", %{password: valid_user_password()})
-
-      assert %{current_password: ["is not valid"]} = errors_on(changeset)
-    end
-
-    test "updates the password", %{user: user} do
-      {:ok, user} =
-        Users.update_user_password(user, valid_user_password(), %{
-          password: "new valid password"
-        })
-
-      assert is_nil(user.password)
-      assert Users.get_user_by_email_and_password(user.email, "new valid password")
-    end
-
-    test "deletes all tokens for the given user", %{user: user} do
-      _ = Users.generate_user_session_token(user)
-
-      {:ok, _} =
-        Users.update_user_password(user, valid_user_password(), %{
-          password: "new valid password"
-        })
-
-      refute Repo.get_by(UserToken, user_id: user.id)
-    end
-  end
-
-  describe "generate_user_session_token/1" do
-    setup do
-      %{user: user_fixture()}
-    end
-
-    test "generates a token", %{user: user} do
-      token = Users.generate_user_session_token(user)
-      assert user_token = Repo.get_by(UserToken, token: token)
-      assert user_token.context == "session"
-
-      # Creating the same token for another user should fail
-      assert_raise Ecto.ConstraintError, fn ->
-        Repo.insert!(%UserToken{
-          token: user_token.token,
-          user_id: user_fixture().id,
-          context: "session"
-        })
-      end
-    end
-  end
-
-  describe "get_user_by_session_token/1" do
-    setup do
-      user = user_fixture()
-      token = Users.generate_user_session_token(user)
-      %{user: user, token: token}
-    end
-
-    test "returns user by token", %{user: user, token: token} do
-      assert session_user = Users.get_user_by_session_token(token)
-      assert session_user.id == user.id
-    end
-
-    test "does not return user for invalid token" do
-      refute Users.get_user_by_session_token("oops")
-    end
-
-    test "does not return user for expired token", %{token: token} do
-      {1, nil} = Repo.update_all(UserToken, set: [inserted_at: ~N[2020-01-01 00:00:00]])
-      refute Users.get_user_by_session_token(token)
-    end
-  end
-
-  describe "delete_user_session_token/1" do
-    test "deletes the token" do
-      user = user_fixture()
-      token = Users.generate_user_session_token(user)
-      assert Users.delete_user_session_token(token) == :ok
-      refute Users.get_user_by_session_token(token)
-    end
-  end
-
-  describe "deliver_user_confirmation_instructions/2" do
-    setup do
-      %{user: user_fixture()}
-    end
-
-    test "uses the configured SMTP mailbox as sender", %{user: user} do
-      assert {:ok, email} =
-               Users.deliver_user_confirmation_instructions(user, fn token ->
-                 "https://example.com/users/confirm/#{token}"
-               end)
-
-      assert email.from == {"SeatyReservation", Application.fetch_env!(:seaty_reservation, :smtp_user)}
-    end
-
-    test "sends token through notification", %{user: user} do
-      token =
-        extract_user_token(fn url ->
-          Users.deliver_user_confirmation_instructions(user, url)
-        end)
-
-      {:ok, token} = Base.url_decode64(token, padding: false)
-      assert user_token = Repo.get_by(UserToken, token: :crypto.hash(:sha256, token))
-      assert user_token.user_id == user.id
-      assert user_token.sent_to == user.email
-      assert user_token.context == "confirm"
-    end
-  end
-
-  describe "confirm_user/1" do
-    setup do
-      user = user_fixture()
-
-      token =
-        extract_user_token(fn url ->
-          Users.deliver_user_confirmation_instructions(user, url)
-        end)
-
-      %{user: user, token: token}
-    end
-
-    test "confirms the email with a valid token", %{user: user, token: token} do
-      assert {:ok, confirmed_user} = Users.confirm_user(token)
-      assert confirmed_user.confirmed_at
-      assert confirmed_user.confirmed_at != user.confirmed_at
-      assert Repo.get!(User, user.id).confirmed_at
-      refute Repo.get_by(UserToken, user_id: user.id)
-    end
-
-    test "does not confirm with invalid token", %{user: user} do
-      assert Users.confirm_user("oops") == :error
-      refute Repo.get!(User, user.id).confirmed_at
-      assert Repo.get_by(UserToken, user_id: user.id)
-    end
-
-    test "does not confirm email if token expired", %{user: user, token: token} do
-      {1, nil} = Repo.update_all(UserToken, set: [inserted_at: ~N[2020-01-01 00:00:00]])
-      assert Users.confirm_user(token) == :error
-      refute Repo.get!(User, user.id).confirmed_at
-      assert Repo.get_by(UserToken, user_id: user.id)
-    end
-  end
-
-  describe "deliver_user_reset_password_instructions/2" do
-    setup do
-      %{user: user_fixture()}
-    end
-
-    test "sends token through notification", %{user: user} do
-      token =
-        extract_user_token(fn url ->
-          Users.deliver_user_reset_password_instructions(user, url)
-        end)
-
-      {:ok, token} = Base.url_decode64(token, padding: false)
-      assert user_token = Repo.get_by(UserToken, token: :crypto.hash(:sha256, token))
-      assert user_token.user_id == user.id
-      assert user_token.sent_to == user.email
-      assert user_token.context == "reset_password"
-    end
-  end
-
-  describe "get_user_by_reset_password_token/1" do
-    setup do
-      user = user_fixture()
-
-      token =
-        extract_user_token(fn url ->
-          Users.deliver_user_reset_password_instructions(user, url)
-        end)
-
-      %{user: user, token: token}
-    end
-
-    test "returns the user with valid token", %{user: %{id: id}, token: token} do
-      assert %User{id: ^id} = Users.get_user_by_reset_password_token(token)
-      assert Repo.get_by(UserToken, user_id: id)
-    end
-
-    test "does not return the user with invalid token", %{user: user} do
-      refute Users.get_user_by_reset_password_token("oops")
-      assert Repo.get_by(UserToken, user_id: user.id)
-    end
-
-    test "does not return the user if token expired", %{user: user, token: token} do
-      {1, nil} = Repo.update_all(UserToken, set: [inserted_at: ~N[2020-01-01 00:00:00]])
-      refute Users.get_user_by_reset_password_token(token)
-      assert Repo.get_by(UserToken, user_id: user.id)
-    end
-  end
-
-  describe "reset_user_password/2" do
-    setup do
-      %{user: user_fixture()}
-    end
-
-    test "validates password", %{user: user} do
-      {:error, changeset} =
-        Users.reset_user_password(user, %{
-          password: "not valid",
-          password_confirmation: "another"
-        })
-
-      assert %{
-               password: ["should be at least 12 character(s)"],
-               password_confirmation: ["does not match password"]
-             } = errors_on(changeset)
-    end
-
-    test "validates maximum values for password for security", %{user: user} do
-      too_long = String.duplicate("db", 100)
-      {:error, changeset} = Users.reset_user_password(user, %{password: too_long})
-      assert "should be at most 72 character(s)" in errors_on(changeset).password
-    end
-
-    test "updates the password", %{user: user} do
-      {:ok, updated_user} = Users.reset_user_password(user, %{password: "new valid password"})
-      assert is_nil(updated_user.password)
-      assert Users.get_user_by_email_and_password(user.email, "new valid password")
-    end
-
-    test "deletes all tokens for the given user", %{user: user} do
-      _ = Users.generate_user_session_token(user)
-      {:ok, _} = Users.reset_user_password(user, %{password: "new valid password"})
-      refute Repo.get_by(UserToken, user_id: user.id)
-    end
-  end
-
-  describe "inspect/2 for the User module" do
-    test "does not include password" do
-      refute inspect(%User{password: "123456"}) =~ "password: \"123456\""
-    end
+  test "only one concurrent redemption issues a session" do
+    user = user_fixture(%{role: :editor})
+    Users.request_sign_in_code(user.email, "browser")
+    code = receive_sign_in_code()
+
+    results =
+      [code, code]
+      |> Task.async_stream(&Users.verify_sign_in_code(user.email, "browser", &1), max_concurrency: 2)
+      |> Enum.map(fn {:ok, result} -> result end)
+
+    assert Enum.count(results, &match?({:ok, _}, &1)) == 1
+    assert :error in results
   end
 end

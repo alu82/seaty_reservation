@@ -1,0 +1,32 @@
+<div class="mx-auto max-w-sm">
+  <.page_header>
+    Enter your sign-in code
+    <:subtitle>If a code can be sent to <%= @email %>, it will arrive by email.</:subtitle>
+  </.page_header>
+
+  <.simple_form compact :let={f} for={%{}} as={:user} action={~p"/users/log_in/code"}>
+    <.error :if={@error_message}><%= @error_message %></.error>
+    <.input
+      field={f[:sign_in_code]}
+      type="text"
+      label="Six-digit code"
+      autocomplete="one-time-code"
+      inputmode="numeric"
+      pattern="[0-9]{6}"
+      maxlength="6"
+      required
+    />
+    <.input field={f[:remember_me]} type="checkbox" label="Keep me logged in" />
+    <:actions>
+      <.button type="submit">Log in</.button>
+    </:actions>
+  </.simple_form>
+
+  <.simple_form compact :let={f} for={%{"email" => @email}} as={:user} action={~p"/users/log_in"}>
+    <.input field={f[:email]} type="hidden" />
+    <:actions>
+      <.button type="submit" variant={:secondary}>Resend code</.button>
+      <.link href={~p"/users/log_in"} class={link_classes(:inline)}>Change email</.link>
+    </:actions>
+  </.simple_form>
+</div>

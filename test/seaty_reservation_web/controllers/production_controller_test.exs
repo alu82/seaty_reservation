@@ -23,7 +23,7 @@ defmodule SeatyReservationWeb.ProductionControllerTest do
       assert [_] = Floki.find(document, "body > header a[href='/'] img[src='/images/logo.svg']")
 
       assert Floki.find(document, "body > nav > ul > li > a") |> Floki.attribute("href") ==
-               ["/productions", "/events", "/reservations", "/users/settings", "/users/log_out"]
+               ["/productions", "/events", "/reservations", "/users/log_out"]
     end
 
     test "shows event counts and offers scoped events and authorized actions", %{conn: conn} do

@@ -114,17 +114,18 @@ Run `mise trust mise.local.toml` after creating that file. Keep personal paths a
 
 ### Create the first admin user
 
-Setup creates sample events but no user accounts. Read credentials into environment variables instead of storing them in source or shell history:
+Setup creates sample events. A server operator can create the first staff admin by supplying their email address.
 
 ```sh
 read -r -p "Admin email: " SY_ADMIN_EMAIL
-read -r -s -p "Admin password (at least 12 characters): " SY_ADMIN_PASSWORD
-export SY_ADMIN_EMAIL SY_ADMIN_PASSWORD
-mise exec -- mix run -e 'SeatyReservation.Release.create_first_admin([System.fetch_env!("SY_ADMIN_EMAIL"), System.fetch_env!("SY_ADMIN_PASSWORD")])'
-unset SY_ADMIN_EMAIL SY_ADMIN_PASSWORD
+export SY_ADMIN_EMAIL
+mise exec -- mix run -e 'SeatyReservation.Release.create_first_admin()'
+unset SY_ADMIN_EMAIL
 ```
 
-Log in at [/users/log_in](http://localhost:4000/users/log_in). The command skips creation if an admin already exists.
+Open [the sign-in page](http://localhost:4000/users/log_in), request a code, and enter it in the same browser. In development the code appears in the [local mailbox](http://localhost:4000/dev/mailbox/). The command skips creation if an admin already exists. Admins can invite staff from **Users**.
+
+For an existing deployment, follow the [email-code cutover instructions](README_Coolify.md#upgrade-an-existing-installation-to-email-code-sign-in).
 
 ## DB Migration
 
