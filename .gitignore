@@ -42,3 +42,4 @@ npm-debug.log
 .env
 mise.local.toml
 
+docs/security-audit.md
