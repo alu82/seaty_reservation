@@ -1,269 +1,216 @@
+
 # SeatyReservation
 
-Phoenix application for theatre seat reservations (Südtiroler Volksbühne).
-
-Guests reserve seats for performances and receive a private reservation link by email. Staff manage events and reservations through an authenticated admin interface.
+Phoenix application for theatre seat reservations (Südtiroler Volksbühne). Guests reserve seats and receive private reservation links by email. Staff manage reservations through an authenticated admin interface.
 
 ## Stack
 
-- Elixir
-- Phoenix 1.7
-- Ecto + SQLite
-- LiveView
-- Swoosh
-- Tailwind + esbuild
-- Gettext (`de`, `en`)
+Elixir, Phoenix 1.7, Ecto, SQLite, LiveView, Swoosh, Tailwind, esbuild, Gettext (`de`, `en`).
 
 ## Architecture
 
-Follow standard Phoenix conventions.
+Follow standard Phoenix and Ecto conventions.
 
-### Business (`lib/seaty_reservation/`)
-
-Contexts own:
-
-- business rules
-- persistence
-- queries
-- changesets
-- email orchestration
-
-Primary contexts:
-
-- `Events`
-- `Reservations`
-- `Allocations`
-- `Productions`
-
-### Web (`lib/seaty_reservation_web/`)
-
-Contains:
-
-- controllers
-- LiveViews
-- components
-- routing
-
-Controllers delegate business logic to contexts.
-
-### Rules
-
-- Controllers never contain business logic.
+- `lib/seaty_reservation/`: business logic, persistence, queries, changesets, and email orchestration.
+- `lib/seaty_reservation_web/`: controllers, LiveViews, components, and routing.
+- Primary contexts: `Events`, `Reservations`, `Allocations`, `Productions`.
+- Keep controllers thin and business logic in contexts.
 - Schemas define fields, associations, and changesets only.
-- Extend existing contexts before creating new ones.
-- Prefer conventional Phoenix and Ecto patterns over custom abstractions.
+- Extend existing contexts and components before introducing new ones.
+- Prefer simple, idiomatic solutions over custom abstractions.
 
 ## UI/UX
 
-The admin interface is a functional management tool. Prioritize clarity, information density, consistency, accessibility, and efficient workflows over decorative design.
+Prioritize clarity, information density, consistency, accessibility, and efficient workflows.
 
 ### Design System
 
-- Follow the design system documented in `docs/design-system.md`.
-- Preserve the existing visual identity and petrol-colored branding.
+- Follow `docs/design-system.md` and preserve the petrol-colored branding.
 - Use semantic design tokens instead of hardcoded colors.
 - Reuse shared components in `lib/seaty_reservation_web/components/`.
-- Extend existing components before introducing new ones.
-- Use Tailwind and existing frontend dependencies. Do not introduce additional UI frameworks.
+- Use Tailwind and existing frontend dependencies; no additional UI frameworks.
+- Treat `docs/mockups/` as visual references, not pixel-perfect specifications.
+- Update the design system when shared conventions change.
 
 ### Interactive Elements
 
-- Maintain a clear hierarchy between primary, secondary, tertiary, and destructive actions.
-- Generally use only one visually dominant primary action per page.
-- Distinguish navigation, filters, statuses, and actions visually and semantically.
-- Use consistent link styling, icon sizes, and interaction states.
-- Keep frequently used actions directly accessible.
-- Use contextual menus for less frequently used row actions where appropriate.
+- Maintain a clear hierarchy of primary, secondary, tertiary, and destructive actions.
+- Generally use one visually dominant primary action per page.
+- Distinguish navigation, filters, statuses, and actions.
+- Keep frequent actions directly accessible; use contextual menus for secondary actions.
 - Preserve authorization checks and destructive action safeguards.
 
 ### Layout and Typography
 
-- Use consistent page headers, section headers, spacing, typography, and border radii.
-- Prefer compact layouts with sufficient information density.
-- Avoid excessive whitespace, decorative cards, shadows, and unnecessary animations.
+- Use consistent headers, spacing, typography, border radii, links, icons, and interaction states.
+- Prefer compact layouts; avoid excessive whitespace, decorative cards, shadows, and unnecessary animations.
 - Use sentence case for headings, labels, and buttons.
-- Follow the localization rules in the Development section.
-
-### Listings
-
-- Use consistent table styling across administrative listing pages.
-- Prefer expandable table rows for records with additional details.
-- Align numeric columns consistently.
-- Use subtle row highlighting only when it communicates a meaningful state.
-- Make relevant operational information immediately visible.
-- Adapt listings and toolbars appropriately for smaller screens.
+- Use consistent table styling and numeric column alignment.
+- Prefer expandable rows for additional record details.
+- Highlight rows only when communicating meaningful states.
+- Keep relevant operational information visible.
+- Adapt listings and toolbars to smaller screens.
 
 ### Accessibility
 
-- Ensure keyboard navigation and visible focus states.
-- Use semantic HTML and accessible names for interactive elements.
+- Ensure keyboard navigation, visible focus states, semantic HTML, and accessible names.
 - Provide tooltips for ambiguous icon-only controls.
-- Do not rely on color alone to communicate meaning.
-- Ensure sufficient color contrast.
+- Ensure sufficient contrast; never rely on color alone.
 
-### Implementation
+### Browser Validation
 
-- Keep presentation logic in the web layer and business logic in contexts.
-- Preserve existing functionality, authorization, and domain rules when refactoring UI components.
-- Treat mockups in `docs/mockups/` as visual references, not pixel-perfect specifications.
-- Update the design-system documentation when introducing or changing shared design conventions.
+For changes affecting UI layout or interactions:
+
+- Use headless Playwright with the existing Chromium installation.
+- Check relevant desktop, tablet portrait, tablet landscape, and mobile viewports.
+- Capture and visually inspect screenshots for layout changes.
+- Verify affected interactions, accessibility, overflow, clipping, and console errors.
+- Fix issues introduced by the change and repeat validation.
+- Add browser regression tests for critical flows where Phoenix tests are insufficient.
+- Report any checks that could not be performed.
+
+Use isolated test data, store temporary artifacts in `/tmp`, and stop temporary processes after testing.
 
 ## Domain Rules
 
-### Event
+### Events and Productions
 
-A theatre performance with:
+- An event represents a performance with a date, `total_seats`, `active`, and `waitlist_enabled` (default: true).
+- Every event belongs to a production and has many reservations.
+- A production groups events and has a name.
+- Deleting a production cascades to its events and related reservations.
 
-- date
-- `total_seats`
-- `active`
-- `waitlist_enabled` (defaults to true)
+### Reservation Codes
 
-An event has many reservations.
-
-### Production
-
-A grouping for events with:
-
-- `name`
-
-An event belongs to a production (required). Deleting a production cascades to its events and related reservations.
-
-### Reservation Code
-
-Generated by `Reservations.get_next_code/1` as `event.code <> zero-padded counter` (e.g. `ABC001`), widening to 4 digits on collision:
-
-Reservation codes are unique within an event.
+`Reservations.get_next_code/1` generates `event.code <> zero-padded counter` (e.g. `ABC001`), widening to four digits on collision. Codes are unique within an event.
 
 ### Priority
 
-- The allocator considers larger `prio` values first and breaks ties by reservation code.
-- New reservations receive the event's lowest nonzero priority minus 5, or 995 if there is no nonzero priority.
+- Higher `prio` values take precedence; ties are broken by reservation code.
+- New reservations receive the event's lowest nonzero priority minus 5, or 995 if none exists.
 - Cancelled reservations always have `prio = 0`.
 
 ### Seating Groups
 
-- A seating group belongs to one event and contains at least two active reservations. Each reservation can belong to one group.
-- Creating a group or adding members gives all selected members the rounded, seat-weighted average of their priorities. Staff can also set a shared priority on the group page.
-- Removing a member preserves its current priority. Cancellation clears membership and resets priority to zero. A group dissolves when fewer than two members remain. Deleting or dissolving a group keeps the remaining reservations and their priorities.
+- A group belongs to one event and contains at least two active reservations. Each reservation belongs to at most one group.
+- Creating a group or adding members assigns the rounded, seat-weighted average priority to all selected members.
+- Staff can set a shared priority on the group page.
+- Removing a member preserves its priority; cancellation clears membership and resets priority to zero.
+- Groups dissolve below two members. Deletion or dissolution preserves remaining reservations and priorities.
 
 ### Guest Access
 
-Guests access reservations via:
-
-```text
-/reservations/:id?token=...
-```
-
-using a 32-character token derived from 32 random bytes (`:crypto.strong_rand_bytes`, base64, truncated to 32 chars).
-
-There is no guest login.
+- Guests access reservations through `/reservations/:id?token=...` without logging in.
+- Tokens are generated from 32 random bytes (`:crypto.strong_rand_bytes`), base64-encoded and truncated to 32 characters.
+- Preserve existing reservation links and token-based access.
 
 ### Cancellation
 
-Cancelling a reservation performs a soft cancel:
+Soft cancellation sets:
 
 - `seats = 0`
 - `prio = 0`
 - `internal_comment = "storniert"`
-- send cancellation email
 
-Staff with reservation delete permission can permanently remove a reservation through the separate delete action.
+Send a cancellation email. Permanent deletion requires reservation delete permission and uses a separate action.
 
 ### Capacity
 
-Reservations may never exceed available seats.
+Creation and updates must enforce:
+test
+`reserved + requested <= total_seats`
 
-Both creation and updates enforce:
-
-```text
-reserved + requested <= total_seats
-```
+Never remove or bypass capacity guards.
 
 ### Waiting Lists
 
-- An entry belongs to one performance and covers the guest's full requested party. Multiple entries may share an email address for the same performance.
-- Each event has a `waitlist_enabled` flag that defaults to true and controls new signups. Guests can join an active performance's list when signups are enabled and their request exceeds public availability. Any active waiting-list entry makes public availability zero until the list clears. Both signup and direct booking recheck availability in the Reservations context.
-- The guest selects a cutoff relative to the performance's local start time. Expired entries are excluded immediately and cleaned up when a new signup succeeds for the same performance.
-- Staff see entries in arrival order and may book any active entry that fits. Creating the reservation and consuming the entry happen in one transaction. The confirmation email is sent after commit.
-- Guests email the box office to withdraw. Staff use reservation update permission to book a waiting party and reservation delete permission to remove an entry. Balcony consent defaults to false. A positive selection carries into the reservation's internal comment for staff to use when assigning seats.
+- Each entry covers the guest's full party for one performance. Multiple entries may share an email address.
+- Guests can join an active performance's waiting list when enabled and their request exceeds public availability.
+- Active waiting-list entries reduce public availability to zero until the list clears.
+- Signup and direct booking recheck availability in the `Reservations` context.
+- Guests select a cutoff relative to the performance's local start time.
+- Expired entries are excluded immediately and cleaned up on successful signup for the same performance.
+- Staff see entries in arrival order and may book any active entry that fits.
+- Reservation creation and entry consumption must be atomic; send confirmation after commit.
+- Guests withdraw by emailing the box office.
+- Booking requires reservation update permission; removing entries requires reservation delete permission.
+- Balcony consent defaults to false. Positive consent is copied into the reservation's internal comment.
 
 ### Allocation
 
-The `Allocations` context seats each individual reservation or seating group in one contiguous block within a row. It starts with a greedy pass in priority order. If any groups remain unseated, bounded backtracking explores alternate placements and keeps the best result found, favoring higher-priority groups. Allocations are persisted and can be created, viewed, and deleted through the event detail page.
+`Allocations` assigns each reservation or seating group one contiguous block within a row. A greedy priority-based pass is followed by bounded backtracking for unseated groups, retaining the best result and favoring higher-priority groups.
+
+Allocations are persisted and managed through the event detail page.
 
 ### Authorization
 
-Access is role-based, enforced by the `Authorization` context and two router pipelines:
+Role-based access is enforced by `Authorization` and router pipelines:
 
-- `:authenticated` — requires a logged-in user (`UserAuth.require_authenticated_user/2`).
-- `:authorized` — checks the per-route permission declared via `private: %{authorization: {:action, Schema}}` (`UserAuth.check_authorization/2`).
+- `:authenticated`: requires login (`UserAuth.require_authenticated_user/2`).
+- `:authorized`: checks route permissions declared via `private: %{authorization: {:action, Schema}}` (`UserAuth.check_authorization/2`).
 
-Guest reservation routes (`/`, `/reservations/new`, `/reservations/:id`, `POST /reservations`) use `:authorized` only, so anonymous guests may create and view their own reservations by token. All admin routes (events, productions, reservations management, seating groups, allocations, users) require both pipelines.
+Guest routes (`/`, `/reservations/new`, `/reservations/:id`, `POST /reservations`) use `:authorized` only. All admin routes require both pipelines.
 
-Roles (`User.role`, `Ecto.Enum`, defined in `Authorization.can/1`):
+Roles defined in `Authorization.can/1` (`User.role`, `Ecto.Enum`):
 
-- `anonymous` — create/show `Reservation`
-- `user` — same as anonymous (default for new accounts)
-- `reader` — read events, productions, reservations, seating groups, allocations
-- `editor` — full CRUD on events, productions, reservations, seating groups, allocations
-- `admin` — full CRUD including users
+- `anonymous`: create/show reservations.
+- `user`: same as anonymous; default for new accounts.
+- `reader`: read events, productions, reservations, seating groups, and allocations.
+- `editor`: full CRUD on reader resources.
+- `admin`: full CRUD including users.
 
-Permission grants are declared in `Authorization.can/1`. Do not expose admin actions on routes missing the `:authorized` pipeline, and keep new admin routes under the `:authenticated` + `:authorized` scope.
-
-## Getting Started
-
-```sh
-mix setup     # deps, DB, migrate, seed, assets
-mix phx.server
-```
-
-SQLite database file; migrations live in `priv/repo/migrations`.
+Never expose admin functionality outside both pipelines.
 
 ## Development
 
-When implementing changes:
+### Environment
 
-1. Extend an existing context whenever appropriate.
-2. Follow nearby implementations before introducing new patterns.
-3. Keep changes minimal and localized.
-4. Keep controllers thin.
-5. Add or update tests.
-6. Preserve existing public APIs unless explicitly changing them.
+- Use project-defined runtime versions through mise.
+- Prefer installed tools and dependencies.
+- Reuse the existing Playwright and Chromium installation.
+- Do not use sudo or bypass privilege restrictions.
+- Report missing system dependencies instead of manually extracting OS packages.
 
-Before considering work complete:
+### Setup
 
 ```sh
-mix test
+mix setup
+mix phx.server
 ```
+
+### Implementation
+
+- Follow existing patterns and keep changes minimal and localized.
+- Preserve existing functionality, domain rules, and public APIs unless explicitly changing them.
+- Derive relevant tests independently.
+- Add or update tests for behavioral changes and regression tests for bug fixes.
+- Cover relevant edge cases and failure paths.
+- Never weaken tests to make them pass.
+- Create Ecto migrations for schema changes in `priv/repo/migrations/`.
+- Use `SY_` environment variables for runtime configuration.
+- Never commit secrets or edit generated assets under `priv/static/assets/`.
+
+### Localization
+
+- Customer-facing text: Gettext with German and English translations.
+- Staff-facing admin text: English, including shared components on admin routes.
+
+### Verification
+
+Before completing implementation:
+
+- Run `mix test`.
+- Review the diff for correctness, security, and unnecessary complexity.
+- Perform browser validation when applicable.
+- Report failed or unavailable checks.
 
 Do not execute `mix format`.
 
-Schema changes require an Ecto migration.
-
-Customer-facing text must use Gettext with both German and English translations. Write staff-facing admin text directly in English. Shared components use English on admin routes.
-
 ## Important Files
 
-- `README.md` — setup and deployment
-- `mix.exs` — dependencies
-- `config/runtime.exs` — production configuration
-- `build-deploy.sh` — production build
-- `docs/design-system.md` — UI/UX conventions, design tokens, and shared components
-- `docs/mockups/` — visual references for UI implementation
-
-## Constraints
-
-Never:
-
-- commit secrets
-- remove the capacity guard
-- expose admin functionality outside the `:authenticated` and `:authorized` pipelines
-- edit generated assets under `priv/static/assets`
-
-Always:
-
-- create an Ecto migration for schema changes
-- preserve reservation links
-- keep guest access token-based
-- use `SY_` environment variables for runtime configuration
+- `README.md`: setup and deployment
+- `mix.exs`: dependencies
+- `config/runtime.exs`: runtime configuration
+- `build-deploy.sh`: production build
+- `docs/design-system.md`: UI/UX conventions
+- `docs/mockups/`: visual references
